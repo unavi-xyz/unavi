@@ -25,7 +25,7 @@ impl Surface {
         specs: &[MoteSpec],
         layout: &Layout,
     ) -> Option<PlacardView> {
-        if layout.is_bed() {
+        if layout.is_bed() || self.resting.is_some() {
             return self.build_page(specs, layout);
         }
         let (content, at, radius) = self.notice(specs).or_else(|| self.description(specs))?;
@@ -33,22 +33,30 @@ impl Surface {
         Some(placard::view(sheet, at, radius, &self.tuning))
     }
 
-    /// The page above a bed: a notice, else the attended key at once, else
-    /// the last key pressed, else at the root what the consumer set. Nothing
-    /// waits for a dwell, since the page is the bed's own, not a mote's
-    /// afterthought.
+    /// The page above a bed or ringed shell: a notice, else the attended slot
+    /// at once, else the last slot pressed, else at the root what the consumer
+    /// set. Nothing waits for a dwell, since the page belongs to the surface
+    /// rather than a single mote.
     fn build_page(&mut self, specs: &[MoteSpec], layout: &Layout) -> Option<PlacardView> {
         if !self.reveal.is_open() {
             return None;
         }
+        let at_root = layout.is_cross() || (!layout.is_bed() && !layout.has_centre());
         let content = self
             .notice(specs)
             .map(|(content, ..)| content)
             .or_else(|| self.attended_content(specs))
             .or_else(|| self.kept.clone())
-            .or_else(|| self.resting.clone().filter(|_| layout.is_cross()))?;
+            .or_else(|| self.resting.clone().filter(|_| at_root))?;
         let sheet = self.sheets.sheet(content)?;
-        let top = layout.extents(&self.tuning).y;
+        let top = if layout.is_bed() {
+            layout.extents(&self.tuning).y
+        } else {
+            self.tuning.mote_radius.mul_add(
+                self.tuning.group_scale * self.tuning.attend_scale,
+                self.tuning.orbit_radius,
+            )
+        };
         Some(placard::page(sheet, top, &self.tuning))
     }
 

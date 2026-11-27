@@ -156,7 +156,7 @@ impl Script {
             }
             Event::Closed(_) | Event::Casting(_) | Event::Aborted(_) | Event::Filed(_) => {}
             Event::Paged(page) => {
-                println!("halo: page {} of {}", page.index + 1, page.pages);
+                self.notice.page(page.index + 1, page.pages);
             }
         }
         Ok(())
@@ -167,7 +167,7 @@ impl Script {
     fn opened(&mut self, mote: &Mote) {
         if mote.is(&self.root.nav) {
             self.nav.refresh();
-        } else if mote.is(&self.root.me) || mote.is(&self.root.visor) {
+        } else if mote.is(&self.root.visor) {
             Visor::ask();
         }
     }
@@ -315,6 +315,7 @@ impl ScriptBehavior for Script {
     fn fixed_update(&mut self, _tick: Tick) -> anyhow::Result<()> {
         self.body.step()?;
         api::fixed_update()?;
+        self.notice.poll();
         for step in self.history.poll() {
             self.notice.step(&step);
         }

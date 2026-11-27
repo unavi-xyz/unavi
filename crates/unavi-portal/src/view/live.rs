@@ -90,10 +90,9 @@ pub(crate) fn render_image(size: UVec2, format: TextureFormat, label: &'static s
     image
 }
 
-/// Despawns `portal`'s view cameras without cloning the relationship's
-/// entity list: the list is swapped out for an empty one, which the
-/// relationship machinery accepts the same as any other removal.
-pub(crate) fn despawn_live(world: &mut World, portal: Entity) {
+/// Despawns `portal`'s view cameras while keeping the last rendered texture
+/// bound so a crossfade out of [`PortalVisual::Live`] samples a valid frame.
+pub(crate) fn despawn_live_cameras(world: &mut World, portal: Entity) {
     let cameras = world
         .get_mut::<PortalViewCameras>(portal)
         .map(|mut c| c.take())
@@ -103,6 +102,11 @@ pub(crate) fn despawn_live(world: &mut World, portal: Entity) {
             e.despawn();
         }
     }
+}
+
+/// Despawns `portal`'s view cameras and drops its live texture.
+pub(crate) fn despawn_live(world: &mut World, portal: Entity) {
+    despawn_live_cameras(world, portal);
     let material = world
         .get::<MeshMaterial3d<PortalMaterial>>(portal)
         .map(|m| m.0.id());

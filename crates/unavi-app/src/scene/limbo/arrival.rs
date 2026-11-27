@@ -24,6 +24,7 @@ use crate::{
     scene::{
         SceneState,
         respawn::Respawn,
+        startup::StartupHold,
     },
 };
 
@@ -158,6 +159,7 @@ pub fn fall_back_to_limbo(
 pub fn drive_limbo_exit(
     state: Res<State<SceneState>>,
     time: Res<Time>,
+    startup: Option<Res<StartupHold>>,
     spaces: Query<(Entity, &Space, Has<HsdLoaded>)>,
     origins: Query<&GlobalTransform, With<Space>>,
     scripts: Query<(Entity, &ScriptStatus)>,
@@ -245,7 +247,9 @@ pub fn drive_limbo_exit(
         arrival.release(&mut veil);
         return;
     }
-    if now < arrival.entered_at + MIN_LIMBO_STAY {
+    // During startup the veil has never lifted onto limbo, so a ready space
+    // enters immediately behind it instead of waiting out the limbo stay.
+    if startup.is_none() && now < arrival.entered_at + MIN_LIMBO_STAY {
         return;
     }
 
@@ -261,6 +265,7 @@ pub fn drive_limbo_exit(
     }
     veil.cover();
     if veil.is_covered() {
+        commands.remove_resource::<StartupHold>();
         commands.trigger(EnterSpace {
             space: Some(space),
             at,

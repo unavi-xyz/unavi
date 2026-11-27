@@ -157,8 +157,11 @@ pub struct Drawing<'a> {
     /// The text drawn at the centre, when the level has an open one. Not a
     /// slot: it has no view, no spec and nothing to attend.
     pub readout:       Option<&'a Rc<Glyph>>,
-    /// How far the centre has arrived, which the readout comes in by.
+    /// How far the centre has arrived, which the readout and central orb come
+    /// in by.
     pub readout_bloom: f32,
+    /// Whether the centre holds the neutral glass hub orb.
+    pub hub:           bool,
     pub views:         &'a [SlotView],
     pub specs:         &'a [MoteSpec],
     pub drawn:         &'a [usize],
@@ -189,6 +192,10 @@ pub struct Bodies {
     park:       (u64, u64),
     /// A readout's face at the surface's centre, drawn apart from the slots.
     readout:    Face,
+    /// Central glass orb at an open orbit's centre, built lazily on first draw.
+    hub:        (u64, u64),
+    hub_ready:  Cell<bool>,
+    hub_pose:   Shadow<Option<Transform>>,
     /// What the way back and the page tabs wear.
     chevrons:   Chevrons,
     /// Grown to what the surface is actually drawing, never past `capacity`.
@@ -255,6 +262,11 @@ impl Bodies {
             .set(readout, Property::Transform(draw::hidden()))
             .flush()?;
 
+        let hub = doc.create_prim(Layer::Local, Some(root))?;
+        doc.local()
+            .set(hub, Property::Transform(draw::hidden()))
+            .flush()?;
+
         Ok(Self {
             root,
             field,
@@ -262,6 +274,9 @@ impl Bodies {
             input,
             park,
             readout: Face::new(readout, Shape::Quad),
+            hub,
+            hub_ready: Cell::new(false),
+            hub_pose: Shadow::new(),
             chevrons: Chevrons::new().map_err(|err| anyhow::anyhow!("{err}"))?,
             slots: RefCell::new(Vec::with_capacity(capacity)),
             capacity,

@@ -13,6 +13,8 @@ struct PortalParams {
     ring:              vec4<f32>,
     half_size:         vec2<f32>,
     mode:              u32,
+    prev_mode:         u32,
+    blend:             f32,
     // 1 once the distance atlas is bound.
     parallax:          u32,
 };
@@ -196,6 +198,68 @@ fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
+fn sample_mode(
+    mode: u32,
+    frag_pos: vec2<f32>,
+    center: vec3<f32>,
+    x_axis: vec3<f32>,
+    y_axis: vec3<f32>,
+    normal: vec3<f32>,
+    ray_dir: vec3<f32>,
+    to_viewer: vec3<f32>,
+    local: vec2<f32>,
+    half_size: vec2<f32>,
+    edge: f32,
+    viewer_distance: f32,
+    approach: f32,
+    contact: f32,
+    time: f32,
+    rim_color: vec3<f32>,
+    veil_color: vec3<f32>,
+) -> vec3<f32> {
+    if mode == MODE_LIVE {
+        let wave = sin(edge * 45.0 - time * 4.0) * exp(-edge / 0.12) * approach * contact;
+        let center_clip = view.clip_from_world * vec4<f32>(center, 1.0);
+        let center_ndc = center_clip.xy / center_clip.w;
+        let center_px = view.viewport.xy
+            + vec2<f32>(center_ndc.x * 0.5 + 0.5, 0.5 - center_ndc.y * 0.5) * view.viewport.zw;
+        let push = normalize(frag_pos - center_px + vec2<f32>(1.0e-4));
+        let dims = vec2<f32>(textureDimensions(live_texture));
+        let screen_uv = (frag_pos - view.viewport.xy + push * wave * RIPPLE_PX) / dims;
+        return textureSampleLevel(live_texture, live_sampler, screen_uv, 0.0).rgb;
+    }
+    if mode == MODE_STILL {
+        // The portal's frame is the arrival's, turned half around when seen
+        // from behind. The capture eye is at the arrival's origin, so the
+        // opening's plane passes through it, and the view ray crosses that
+        // plane at `start`.
+        var d = vec3<f32>(dot(ray_dir, x_axis), dot(ray_dir, y_axis), dot(ray_dir, normal));
+        var start = vec3<f32>(local, 0.0);
+        if dot(to_viewer, normal) < 0.0 {
+            d = vec3<f32>(-d.x, d.y, -d.z);
+            start = vec3<f32>(-start.x, start.y, 0.0);
+        }
+        var still = vec3<f32>(0.0);
+        if params.parallax != 0u {
+            start *= min(1.0, STILL_MAX_START / max(length(start), 1.0e-4));
+            still = still_sample(still_march(start, d));
+        } else {
+            still = still_sample(d);
+        }
+        let veil = mix(0.2, 0.8, smoothstep(0.5, 3.0, viewer_distance));
+        let tinted = mix(still, luminance(still) * normalize(rim_color + vec3<f32>(1.0e-4)) * 1.7, 0.5 * veil);
+        return mix(tinted, veil_color, 0.5 * veil);
+    }
+    if mode == MODE_LOADING {
+        let rise = fract(time * 0.25);
+        let height = local.y / (2.0 * half_size.y) + 0.5;
+        let front = exp(-abs(height - rise) / 0.015);
+        let filled = select(0.0, 0.06, height < rise);
+        return veil_color + rim_color * (filled + 0.5 * front);
+    }
+    return veil_color;
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> FragmentOutput {
     let center = params.world_from_portal[3].xyz;
@@ -248,46 +312,46 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let veil_pattern = caustic(local, time);
     let veil_color = rim_color * (0.28 + 0.12 * veil_pattern);
 
-    var color = veil_color;
-    if params.mode == MODE_LIVE {
-        let wave = sin(edge * 45.0 - time * 4.0) * exp(-edge / 0.12) * approach * contact;
-        let center_clip = view.clip_from_world * vec4<f32>(center, 1.0);
-        let center_ndc = center_clip.xy / center_clip.w;
-        let center_px = view.viewport.xy
-            + vec2<f32>(center_ndc.x * 0.5 + 0.5, 0.5 - center_ndc.y * 0.5) * view.viewport.zw;
-        let push = normalize(in.position.xy - center_px + vec2<f32>(1.0e-4));
-        let dims = vec2<f32>(textureDimensions(live_texture));
-        let screen_uv = (in.position.xy - view.viewport.xy + push * wave * RIPPLE_PX) / dims;
-        color = textureSampleLevel(live_texture, live_sampler, screen_uv, 0.0).rgb;
-    } else if params.mode == MODE_STILL {
-        // The portal's frame is the arrival's, turned half around when seen
-        // from behind. The capture eye is at the arrival's origin, so the
-        // opening's plane passes through it, and the view ray crosses that
-        // plane at `start`.
-        var d = vec3<f32>(dot(ray_dir, x_axis), dot(ray_dir, y_axis), dot(ray_dir, normal));
-        var start = vec3<f32>(local, 0.0);
-        if dot(to_viewer, normal) < 0.0 {
-            d = vec3<f32>(-d.x, d.y, -d.z);
-            start = vec3<f32>(-start.x, start.y, 0.0);
-        }
-        var still = vec3<f32>(0.0);
-        if params.parallax != 0u {
-            start *= min(1.0, STILL_MAX_START / max(length(start), 1.0e-4));
-            still = still_sample(still_march(start, d));
-        } else {
-            still = still_sample(d);
-        }
-        let veil = mix(0.2, 0.8, smoothstep(0.5, 3.0, viewer_distance));
-        let tinted = mix(still, luminance(still) * normalize(rim_color + vec3<f32>(1.0e-4)) * 1.7, 0.5 * veil);
-        color = mix(tinted, veil_color, 0.5 * veil);
-    } else if params.mode == MODE_VEIL {
-        color = veil_color;
-    } else if params.mode == MODE_LOADING {
-        let rise = fract(time * 0.25);
-        let height = local.y / (2.0 * half_size.y) + 0.5;
-        let front = exp(-abs(height - rise) / 0.015);
-        let filled = select(0.0, 0.06, height < rise);
-        color = veil_color + rim_color * (filled + 0.5 * front);
+    var color = sample_mode(
+        params.mode,
+        in.position.xy,
+        center,
+        x_axis,
+        y_axis,
+        normal,
+        ray_dir,
+        to_viewer,
+        local,
+        half_size,
+        edge,
+        viewer_distance,
+        approach,
+        contact,
+        time,
+        rim_color,
+        veil_color,
+    );
+    if params.blend < 1.0 && params.prev_mode != params.mode {
+        let prev_color = sample_mode(
+            params.prev_mode,
+            in.position.xy,
+            center,
+            x_axis,
+            y_axis,
+            normal,
+            ray_dir,
+            to_viewer,
+            local,
+            half_size,
+            edge,
+            viewer_distance,
+            approach,
+            contact,
+            time,
+            rim_color,
+            veil_color,
+        );
+        color = mix(prev_color, color, smoothstep(0.0, 1.0, params.blend));
     }
 
     let fresnel = 1.0 - abs(denom);

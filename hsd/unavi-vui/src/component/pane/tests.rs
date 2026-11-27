@@ -429,6 +429,17 @@ fn every_targeted_run_is_hit(pane: &Pane) -> usize {
         );
         checked += 1;
     }
+    for run in &runs.meters {
+        let Some(id) = run.target else { continue };
+        let hit = pane.hit(centre(run.rect));
+        assert_eq!(
+            hit.and_then(|hit| hit.id),
+            Some(id),
+            "meter at {:?}",
+            run.rect
+        );
+        checked += 1;
+    }
     checked
 }
 
@@ -479,6 +490,12 @@ fn a_press_means_what_the_control_it_lands_on_means() {
             .iter()
             .find(|run| run.target == Some(id))
             .map(|run| centre(run.rect))
+            .or_else(|| {
+                runs.meters
+                    .iter()
+                    .find(|run| run.target == Some(id))
+                    .map(|run| centre(run.rect))
+            })
             .or_else(|| {
                 runs.text
                     .iter()

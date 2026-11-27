@@ -17,9 +17,15 @@ use crate::{
     view::{
         hue::PortalHue,
         ring::PortalRing,
-        visual::PortalVisual,
+        visual::{
+            PortalTransition,
+            PortalVisual,
+        },
     },
 };
+
+/// Seconds a portal takes to crossfade between visual modes.
+pub const CROSSFADE_SECS: f32 = 0.25;
 
 pub const PORTAL_SHADER_HANDLE: Handle<Shader> =
     uuid_handle!("339faa2e-314e-45fc-b310-34b31639fcd7");
@@ -45,7 +51,7 @@ pub struct PortalMaterial {
     pub cull_mode:      Option<Face>,
 }
 
-/// Field order matches `PortalParams` in `portal.wgsl`.
+/// Field order matches `PortalParams` in `portal.wesl`.
 #[derive(Clone, Copy, ShaderType, Debug, Default, PartialEq)]
 pub struct PortalParams {
     pub world_from_portal: Mat4,
@@ -56,6 +62,8 @@ pub struct PortalParams {
     pub ring:              Vec4,
     pub half_size:         Vec2,
     pub mode:              u32,
+    pub prev_mode:         u32,
+    pub blend:             f32,
     /// 1 when `still_distance` is bound, so the still can be ray-marched.
     pub parallax:          u32,
 }
@@ -98,11 +106,13 @@ impl From<&PortalMaterial> for PortalMaterialKey {
 }
 
 pub fn update_portal_params(
-    portals: Query<
+    time: Res<Time>,
+    mut portals: Query<
         (
             &GlobalTransform,
             &PortalSize,
             &PortalVisual,
+            Option<&mut PortalTransition>,
             Option<&PortalHue>,
             Option<&PortalRing>,
             &MeshMaterial3d<PortalMaterial>,
@@ -111,7 +121,15 @@ pub fn update_portal_params(
     >,
     mut materials: ResMut<Assets<PortalMaterial>>,
 ) {
-    for (transform, size, visual, hue, ring, handle) in &portals {
+    let dt = time.delta_secs();
+    for (transform, size, visual, transition, hue, ring, handle) in &mut portals {
+        let (prev_mode, blend) = match transition {
+            Some(mut transition) => {
+                transition.step(dt, CROSSFADE_SECS);
+                (transition.from.mode(), transition.progress)
+            }
+            None => (visual.mode(), 1.0),
+        };
         let Some(current) = materials.get(handle.0.id()) else {
             continue;
         };
@@ -121,15 +139,21 @@ pub fn update_portal_params(
             ring:              ring.map_or(Vec4::ZERO, |r| r.point.extend(r.start).extend(1.0)),
             half_size:         Vec2::new(size.width / 2.0, size.height / 2.0),
             mode:              visual.mode(),
+            prev_mode,
+            blend,
             parallax:          u32::from(current.still_distance.is_some()),
         };
+        let clear_live = blend >= 1.0 && *visual != PortalVisual::Live && current.live.is_some();
         // Skip the no-op `get_mut`: it flags the asset as modified and forces a
         // GPU re-upload every frame.
-        if current.params == next {
+        if current.params == next && !clear_live {
             continue;
         }
         if let Some(mut material) = materials.get_mut(handle.0.id()) {
             material.params = next;
+            if clear_live {
+                material.live = None;
+            }
         }
     }
 }

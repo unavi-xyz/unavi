@@ -31,6 +31,13 @@ pub fn scale(progress: f32) -> f32 {
     (1.0 - START).mul_add((left * left).mul_add(-left, 1.0), START)
 }
 
+/// Opacity at `progress`: 0 at 0, 1 at 1, easing out cubically to match [`scale`].
+#[must_use]
+pub fn alpha(progress: f32) -> f32 {
+    let left = 1.0 - progress.clamp(0.0, 1.0);
+    (left * left).mul_add(-left, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

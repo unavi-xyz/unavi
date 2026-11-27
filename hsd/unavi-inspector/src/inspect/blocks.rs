@@ -44,15 +44,13 @@ mod block {
     pub const FORM: u32 = 1;
     pub const COMPONENTS_HEADING: u32 = 2;
     pub const COMPONENTS: u32 = 3;
-    pub const HIERARCHY_HEADING: u32 = 4;
     pub const HIERARCHY: u32 = 5;
     pub const LAYERS: u32 = 6;
     pub const ACTIONS: u32 = 7;
 }
 
-/// Lines a tree or a table shows before it scrolls.
+/// Lines a tree shows before it scrolls.
 const WINDOW: u32 = 8;
-const LAYER_WINDOW: u32 = 5;
 /// Bytes of a card's heading or field shown.
 const MAX_ROW: usize = 128;
 /// How much a transform control changes per column of the pane the pointer
@@ -128,15 +126,22 @@ impl Inspection {
         )
     }
 
-    /// Sets what the pane says: its title, its status line and its blocks.
-    pub fn fill(&mut self, pane: &Pane) -> Result<(), Error> {
-        pane.set_title(&self.title())?;
-        pane.set_status(Some(&self.status()))?;
-        pane.set_blocks(&self.blocks())
+    /// Fills the hierarchy pane of the Inspector station.
+    pub fn fill_hierarchy(&mut self, pane: &Pane) -> Result<(), Error> {
+        pane.set_title("Hierarchy")?;
+        pane.set_status(Some(&document(&self.hit_doc)))?;
+        let nodes = self.hierarchy();
+        pane.set_blocks(&[Block {
+            id:     block::HIERARCHY,
+            height: BlockHeight::Share,
+            kind:   BlockKind::Tree(nodes),
+        }])
     }
 
-    /// Every block the pane shows, top to bottom.
-    fn blocks(&mut self) -> Vec<Block> {
+    /// Fills the properties pane of the Inspector station.
+    pub fn fill_properties(&self, pane: &Pane, docked: bool) -> Result<(), Error> {
+        pane.set_title(&self.title())?;
+        pane.set_status(Some(&self.status()))?;
         let mut blocks = Vec::new();
         let form = self.form();
         if !form.is_empty() {
@@ -151,22 +156,27 @@ impl Inspection {
             blocks.push(heading(block::COMPONENTS_HEADING, "Components"));
             blocks.push(tree(block::COMPONENTS, components));
         }
-        let hierarchy = self.hierarchy();
-        blocks.push(heading(block::HIERARCHY_HEADING, "Hierarchy"));
-        blocks.push(tree(block::HIERARCHY, hierarchy));
-        if let Some(table) = self.layers() {
-            blocks.push(Block {
-                id:     block::LAYERS,
-                height: BlockHeight::Lines((table.rows.len() as u32 + 1).min(LAYER_WINDOW)),
-                kind:   BlockKind::Table(table),
-            });
-        }
         blocks.push(Block {
             id:     block::ACTIONS,
             height: BlockHeight::Lines(1),
-            kind:   BlockKind::Bar(self.actions()),
+            kind:   BlockKind::Bar(self.actions(docked)),
         });
-        blocks
+        pane.set_blocks(&blocks)
+    }
+
+    /// Fills the layers pane of the Inspector station.
+    pub fn fill_layers(&self, pane: &Pane) -> Result<(), Error> {
+        pane.set_title("Layers")?;
+        pane.set_status(None)?;
+        let kind = self.layers().map_or_else(
+            || BlockKind::Text(vec![span("Single layer", Tone::Muted)]),
+            BlockKind::Table,
+        );
+        pane.set_blocks(&[Block {
+            id:     block::LAYERS,
+            height: BlockHeight::Share,
+            kind,
+        }])
     }
 
     /// The lock, and the transform's parts, each nudged in place.
@@ -274,7 +284,7 @@ impl Inspection {
     }
 
     /// What can be done to the prim.
-    fn actions(&self) -> Vec<BarItem> {
+    fn actions(&self, docked: bool) -> Vec<BarItem> {
         let action = |id, label: &str| BarItem {
             id,
             control: Control::Action(ActionControl {
@@ -289,6 +299,10 @@ impl Inspection {
         if self.hit_doc.may_write() && !self.locked() {
             items.push(action(row::DELETE, "Delete"));
         }
+        items.push(action(
+            row::TOGGLE_DOCK,
+            if docked { "Arc" } else { "Dock" },
+        ));
         items.push(action(row::CLOSE, "Close"));
         items
     }

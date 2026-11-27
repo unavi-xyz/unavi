@@ -244,7 +244,10 @@ pub struct Panel {
     paged:    Option<usize>,
     /// The text an orbit was asked to show at its centre, set in dots. Kept
     /// while a nested level hides it, so it is there again on the way back.
-    readout:  Option<Rc<Glyph>>,
+    readout:       Option<Rc<Glyph>>,
+    /// Depth along the gaze ray while the central hub orb is gripped to
+    /// reposition the panel.
+    repositioning: Option<f32>,
 }
 
 impl Panel {
@@ -282,6 +285,7 @@ impl Panel {
             grasped: None,
             paged: None,
             readout: None,
+            repositioning: None,
         })
     }
 
@@ -314,6 +318,7 @@ impl Panel {
             grasped: None,
             paged: None,
             readout: None,
+            repositioning: None,
         })
     }
 
@@ -394,6 +399,7 @@ impl Panel {
     /// mote live.
     fn abandon(&mut self, doc: &Document) -> anyhow::Result<Option<Event>> {
         self.depth = None;
+        self.repositioning = None;
         self.grasped = None;
         self.surface.cancel();
         let held = self.held.take();
@@ -427,9 +433,22 @@ impl Panel {
         self.content.at(index)
     }
 
-    /// Whether a mote is in hand or a cast is filling.
+    /// Whether a mote is in hand, the hub is being dragged, or a cast is filling.
     pub const fn is_held(&self) -> bool {
-        self.surface.is_seized() || self.casting.is_some()
+        self.surface.is_seized() || self.casting.is_some() || self.repositioning.is_some()
+    }
+
+    /// Returns the new anchor while the central glass orb is gripped to
+    /// reposition the panel.
+    #[must_use]
+    pub fn reposition(&self, gaze: &Gaze, anchor: Transform) -> Option<Transform> {
+        let depth = self.repositioning?;
+        let translation = pointer::hand(&gaze.ray, depth);
+        Some(Transform {
+            translation,
+            rotation: anchor.rotation,
+            scale: anchor.scale,
+        })
     }
 
     /// Whether anything of it is still drawn. A panel sent away keeps being
@@ -487,7 +506,8 @@ impl Panel {
             now,
             self.surface.tuning().notice_duration,
         );
-        let readout = if self.content.centre_open() {
+        let centre_open = self.content.centre_open();
+        let readout = if centre_open {
             self.readout.as_ref()
         } else {
             None
@@ -509,6 +529,7 @@ impl Panel {
                 motes: &motes,
                 readout,
                 readout_bloom: self.surface.centre_bloom(),
+                hub: centre_open,
                 delta,
                 bed: self.surface.bed(),
                 views: self.surface.views(),
@@ -557,7 +578,23 @@ impl Panel {
             match (signal, self.surface.is_seized()) {
                 (Signal::Act(true) | Signal::Take(true) | Signal::Turn(_), _) if !open => {}
                 (Signal::Act(true), false) => self.press(gaze, anchor, false, &mut done.events),
-                (Signal::Take(true), false) => self.press(gaze, anchor, true, &mut done.events),
+                (Signal::Take(true), false) => {
+                    if self.surface.attended().is_none()
+                        && self.content.centre_open()
+                        && let Some(aim) =
+                            pointer::aim(&gaze.ray, &anchor, self.surface.tuning().field_lift)
+                        && aim.local.length()
+                            <= self.surface.tuning().orbit_radius
+                                * self.surface.tuning().centre_frac
+                    {
+                        self.repositioning = Some((anchor.translation - gaze.ray.origin).length());
+                    } else {
+                        self.press(gaze, anchor, true, &mut done.events);
+                    }
+                }
+                (Signal::Take(false), _) if self.repositioning.is_some() => {
+                    self.repositioning = None;
+                }
                 (Signal::Act(false) | Signal::Take(false), _) => self.release(doc, &mut done)?,
                 (Signal::Turn(delta), false) => self.surface.turn_by(delta),
                 (Signal::Act(true) | Signal::Take(true) | Signal::Turn(_), true) => {}

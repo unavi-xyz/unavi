@@ -1,26 +1,40 @@
-//! A short line in front of the viewer saying what the shell just did for
-//! them, where nothing else in view changed to say it: an undo, a redo.
+//! A short line in front of the viewer saying what the shell or a held tool
+//! just did, where nothing else in view changed to say it: an undo, a redo, a
+//! page turn, or a tool refusal.
 
 use wired_guest::math::{
     Transform,
     Vec3,
 };
 
-use crate::unavi::{
-    author::api::{
-        Step,
-        Way,
+use crate::{
+    unavi::{
+        author::api::{
+            Step,
+            Way,
+        },
+        vui::api::{
+            Block,
+            BlockHeight,
+            BlockKind,
+            Pane,
+            Span,
+            Tone,
+        },
     },
-    vui::api::{
-        Block,
-        BlockHeight,
-        BlockKind,
-        Pane,
-        Span,
-        Tone,
+    wired::{
+        event::messaging::{
+            self,
+            MessageSubscription,
+            Scope,
+        },
+        peer::authority,
+        scene::document::open_document,
     },
 };
 
+/// Global messaging channel local tools emit brief notices on.
+const CHANNEL: &str = "unavi.notice";
 /// Seconds a notice stays up.
 const SHOWN: f32 = 1.6;
 /// Metres from the eye to the middle of a notice.
@@ -33,16 +47,57 @@ const COLUMNS: u32 = 24;
 const TEXT: u32 = 0;
 
 pub struct Notice {
-    pane: Pane,
+    pane:   Pane,
     /// Seconds until it goes, zero while it is down.
-    left: f32,
+    left:   f32,
+    inbox:  Option<MessageSubscription>,
 }
 
 impl Notice {
     pub fn new() -> anyhow::Result<Self> {
         let pane = Pane::new(COLUMNS, None)?;
         pane.set_standing(Vec3::ZERO);
-        Ok(Self { pane, left: 0.0 })
+        let inbox = match messaging::listen(&[CHANNEL.to_owned()], None, Scope::Global) {
+            Ok(sub) => Some(sub),
+            Err(err) => {
+                eprintln!("halo: notice listen: {err:?}");
+                None
+            }
+        };
+        Ok(Self {
+            pane,
+            left: 0.0,
+            inbox,
+        })
+    }
+
+    /// Reads notices emitted by local tools.
+    pub fn poll(&mut self) {
+        let Some(inbox) = &self.inbox else {
+            return;
+        };
+        let messages = inbox.drain(8);
+        for message in messages {
+            let local = message
+                .sender
+                .and_then(|sender| open_document(sender).ok().flatten())
+                .and_then(|doc| authority::is_author(&doc).ok())
+                .unwrap_or(false);
+            if !local {
+                continue;
+            }
+            let Ok(text) = std::str::from_utf8(&message.payload) else {
+                continue;
+            };
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            match trimmed.split_once('\n') {
+                Some((title, body)) => self.show(title.trim(), Some(body.trim())),
+                None => self.show(trimmed, None),
+            }
+        }
     }
 
     /// Puts up what `step` did.
@@ -55,6 +110,11 @@ impl Notice {
             Some(label) => self.show(done, Some(label)),
             None => self.show(none, None),
         }
+    }
+
+    /// Surfaces the current Halo page count.
+    pub fn page(&mut self, current: u32, total: u32) {
+        self.show("Halo", Some(&format!("Page {current} of {total}")));
     }
 
     /// Says `title`, over `line` when there is one.

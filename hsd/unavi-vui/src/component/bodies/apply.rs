@@ -156,6 +156,7 @@ impl Bodies {
             delta,
             readout,
             readout_bloom,
+            hub,
             views,
             specs,
             drawn,
@@ -269,7 +270,66 @@ impl Bodies {
         }
         batch.flush()?;
         self.apply_bed(doc, bed)?;
+        self.apply_hub(doc, hub && readout.is_none(), palette, readout_bloom)?;
         self.apply_readout(doc, readout, palette, readout_bloom, delta)
+    }
+
+    /// Draws the neutral glass orb at an open orbit's centre, or hides it.
+    fn apply_hub(
+        &self,
+        doc: &Document,
+        show: bool,
+        palette: &Palette,
+        bloom: f32,
+    ) -> anyhow::Result<()> {
+        let wanted = (show && self.shown.get() && bloom > 0.0).then(|| {
+            let radius = self.tuning.mote_radius * self.tuning.parent_scale * bloom;
+            draw::placed(Vec3::ZERO, radius)
+        });
+        let Some(pose) = self.hub_pose.diff(wanted) else {
+            return Ok(());
+        };
+        let carve = wanted.is_some() && !self.hub_ready.get();
+        let mut batch = doc.local();
+        if carve {
+            batch = draw::mesh(&self.unit)
+                .into_iter()
+                .fold(batch, |batch, property| batch.set(self.hub, property));
+        }
+        batch = batch.set(
+            self.hub,
+            Property::Transform(pose.unwrap_or_else(draw::hidden)),
+        );
+        if let Err(err) = batch.flush() {
+            self.hub_ready.set(false);
+            self.hub_pose.clear();
+            return Err(err.into());
+        }
+        if carve {
+            self.hub_ready.set(true);
+            graphs::set_shell(doc, self.hub)?;
+            set_overrides(
+                doc,
+                self.hub,
+                Layer::Local,
+                &[
+                    (
+                        graphs::SHELL_TINT,
+                        GraphValue::Color(draw::with_alpha(palette.base, 0.32)),
+                    ),
+                    (graphs::SHELL_EMISSIVE, GraphValue::Float(0.15)),
+                    (graphs::SHELL_HEAT, GraphValue::Float(0.0)),
+                    (graphs::SHELL_PHASE, GraphValue::Float(0.0)),
+                    (
+                        graphs::SHELL_FILM,
+                        GraphValue::Float(crate::tokens::palette::FILM),
+                    ),
+                    (graphs::SHELL_FROST, GraphValue::Float(0.22)),
+                    (graphs::SHELL_BLOOM, GraphValue::Float(1.0)),
+                ],
+            )?;
+        }
+        Ok(())
     }
 
     /// Draws the centre's text, or hides it. Gone the moment the surface is

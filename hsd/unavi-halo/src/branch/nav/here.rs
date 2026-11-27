@@ -46,7 +46,7 @@ impl Here {
     pub(super) fn new() -> anyhow::Result<Self> {
         let group = Mote::new(Kind::Group, "This space")?;
         group.set_description(LIMBO)?;
-        group.set_arrange(Arrange::Bed);
+        group.set_arrange(Arrange::Orbit);
         // A refused glyph is not a reason to lose the mote.
         if let Err(err) = group.set_glyph(Some(&glyph::from_rows(&glyph::HERE))) {
             eprintln!("halo: this space glyph: {err:?}");

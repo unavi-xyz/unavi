@@ -28,19 +28,6 @@ pub const HOME: Rows = [
     ".........",
 ];
 
-/// What you carry: a pocket.
-pub const POCKET: Rows = [
-    ".........",
-    ".#######.",
-    ".#######.",
-    ".#.....#.",
-    ".#.....#.",
-    ".#.....#.",
-    ".#.....#.",
-    "..#####..",
-    ".........",
-];
-
 pub const NAV: Rows = [
     ".........",
     "...###...",
@@ -62,19 +49,6 @@ pub const TOOLS: Rows = [
     "....#....",
     "....#....",
     "....#....",
-    ".........",
-];
-
-/// You: a head and shoulders.
-pub const SELF: Rows = [
-    ".........",
-    "...###...",
-    "...###...",
-    "...###...",
-    ".........",
-    "..#####..",
-    ".#######.",
-    ".#######.",
     ".........",
 ];
 
@@ -248,9 +222,7 @@ mod tests {
         for (name, rows) in [
             ("HOME", HOME),
             ("NAV", NAV),
-            ("POCKET", POCKET),
             ("TOOLS", TOOLS),
-            ("SELF", SELF),
             ("VISOR", VISOR),
             ("LENS_TRAVEL", LENS_TRAVEL),
             ("BEACON", BEACON),
@@ -269,9 +241,7 @@ mod tests {
         for rows in [
             HOME,
             NAV,
-            POCKET,
             TOOLS,
-            SELF,
             VISOR,
             LENS_TRAVEL,
             BEACON,

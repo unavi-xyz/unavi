@@ -37,7 +37,7 @@ impl Pane {
             if view.pressed == Some(id) {
                 runs.mark(area, Fill::Accent, target);
             } else if view.hovered == Some(id) {
-                runs.mark(area, Fill::Tint, target);
+                runs.mark(area, Fill::Hover, target);
             }
             if view.focus == Some(id) {
                 let under = Rect {
@@ -99,15 +99,9 @@ impl Pane {
                 );
             }
             Control::Slider(value) | Control::Meter(value) => {
-                runs.rect(inset, Fill::Track, target);
-                runs.rect(
-                    Rect {
-                        w: area.w * value.clamp(0.0, 1.0),
-                        ..inset
-                    },
-                    Fill::Lit,
-                    target,
-                );
+                let attended = target.is_some()
+                    && (view.hovered == Some(id) || view.pressed == Some(id));
+                runs.meter(inset, value.clamp(0.0, 1.0), attended, target);
             }
             Control::Choice { options, selected } => {
                 for (index, (option, (start, width))) in

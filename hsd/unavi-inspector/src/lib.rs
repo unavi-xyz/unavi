@@ -1,25 +1,11 @@
-//! The Inspector: points at anything and opens a pane on it, tethered to the
-//! point inspected: the prim, the document it is in, a card for each of its
-//! components (where it is, its mesh, its body) folded to a summary or open,
-//! the prim hierarchy around it, and the layers its values come from.
+//! The Inspector: points at anything and opens a multi-pane station on it:
+//! hierarchy tree on the left, properties and component cards on the right,
+//! and the layer stack across the bottom.
 //!
-//! Each pane is a thing in the world, the same in a headset and on desktop:
-//! it opens at reading distance beside what it describes, is picked up and
-//! carried like anything else, and floats where it is let go. Several can be
-//! open at once, one per thing inspected. Moving things is the physgun's;
-//! the Inspector reads them, and nudges a value by scrubbing its control.
-//!
-//! | Act | VR | Desktop |
-//! | --- | --- | --- |
-//! | see the documents around | hold the Inspector: the Documents lens is on while it is in hand | the same |
-//! | inspect | trigger on it | left mouse on it |
-//! | inspect it again | trigger on it: its pane comes back to you | the same |
-//! | move a pane | squeeze the grip on it and carry it; let go and it floats | right mouse on it, drag |
-//! | open or fold a card or a prim | trigger on its fold mark | left mouse on it |
-//! | nudge position, turn or scale | trigger on its number, slide across | left mouse on it, drag sideways |
-//! | inspect its parent or a child | trigger on its row of the hierarchy | the same |
-//! | lock, delete, make local | the controls of the pane | the same |
-//! | close | the Close button; squeezing the grip on nothing closes the newest | the Close button, or right mouse on nothing |
+//! In VR the station stands on a comfortable reading arc around the user, and
+//! any pane can be pulled out by its grip to float in the room. On desktop it
+//! docks cleanly along the monitor edges, leaving the viewport center open to
+//! the world.
 
 use wired_guest::math::{
     Ray,
@@ -39,14 +25,16 @@ use crate::{
         },
         vui::api::{
             self,
+            Axis,
             Pane,
+            Part,
+            Split,
+            Station,
+            Tile,
         },
     },
     wired::{
-        core::ids::{
-            DocumentId,
-            PrimRef,
-        },
+        core::ids::PrimRef,
         event::messaging::{
             self,
             Scope,
@@ -65,7 +53,6 @@ use crate::{
 
 mod glyph;
 mod inspect;
-mod stand;
 
 wired_guest::generate_script!(Script);
 
@@ -74,30 +61,110 @@ const REACH: f32 = 50.0;
 /// Fixed ticks between redraws of the blocks, so values others change, or
 /// physics moves, show without a press.
 const REFRESH_TICKS: u32 = 15;
-/// Most panes open at once; opening another closes the oldest.
-const MAX_OPEN: usize = 6;
-/// Fixed ticks a closed pane is kept while it shrinks away.
-const ROLL_AWAY_TICKS: u32 = 30;
-/// Columns a pane is laid out in.
-const COLUMNS: u32 = 40;
 
-/// A pane open on one inspected prim.
-struct Open {
-    inspection: Inspection,
-    pane:       Pane,
+/// The three panes of the Inspector station: hierarchy tree, properties, and
+/// layer stack.
+struct Workbench {
+    hierarchy:  Pane,
+    properties: Pane,
+    layers:     Pane,
+    station:    Station,
+    docked:     bool,
+}
+
+impl Workbench {
+    fn new() -> anyhow::Result<Self> {
+        let hierarchy = Pane::new(24, Some(16))?;
+        let properties = Pane::new(40, Some(16))?;
+        let layers = Pane::new(40, Some(6))?;
+        // Root split: [top (hierarchy | properties)] over [bottom (layers)].
+        let tiles = [
+            Tile::Split(Split {
+                axis:  Axis::Down,
+                parts: vec![
+                    Part { tile: 1, weight: 3 },
+                    Part { tile: 4, weight: 1 },
+                ],
+            }),
+            Tile::Split(Split {
+                axis:  Axis::Across,
+                parts: vec![
+                    Part { tile: 2, weight: 2 },
+                    Part { tile: 3, weight: 3 },
+                ],
+            }),
+            Tile::Tabs(vec![0]),
+            Tile::Tabs(vec![1]),
+            Tile::Tabs(vec![2]),
+        ];
+        let station = Station::new(&[&hierarchy, &properties, &layers], &tiles)?;
+        Ok(Self {
+            hierarchy,
+            properties,
+            layers,
+            station,
+            docked: false,
+        })
+    }
+
+    fn fill(&self, inspection: &mut Inspection) {
+        if let Err(err) = inspection.fill_hierarchy(&self.hierarchy) {
+            eprintln!("inspector: hierarchy: {err:?}");
+        }
+        if let Err(err) = inspection.fill_properties(&self.properties, self.docked) {
+            eprintln!("inspector: properties: {err:?}");
+        }
+        if let Err(err) = inspection.fill_layers(&self.layers) {
+            eprintln!("inspector: layers: {err:?}");
+        }
+    }
+
+    fn set_docked(&mut self, docked: bool) {
+        self.docked = docked;
+        let result = if docked {
+            self.station.dock()
+        } else {
+            self.station.stand()
+        };
+        if let Err(err) = result {
+            eprintln!("inspector: layout mode: {err:?}");
+        }
+    }
+
+    fn show(&mut self, desktop: bool) {
+        self.set_docked(desktop);
+        if !self.station.shown()
+            && let Err(err) = self.station.summon()
+        {
+            eprintln!("inspector: summon station: {err:?}");
+        }
+    }
+
+    fn dismiss(&self) {
+        self.properties.set_tether(None);
+        if self.station.shown()
+            && let Err(err) = self.station.dismiss()
+        {
+            eprintln!("inspector: dismiss station: {err:?}");
+        }
+    }
+
+    fn events(&self) -> Vec<api::PaneEvent> {
+        let mut all = self.hierarchy.events();
+        all.extend(self.properties.events());
+        all.extend(self.layers.events());
+        all
+    }
 }
 
 struct Script {
-    tool:    Tool,
-    own:     Document,
+    tool:       Tool,
+    own:        Document,
     /// The pointer the tool aims with, while it is in hand.
-    hand:    Option<PointerKind>,
-    /// Oldest first.
-    open:    Vec<Open>,
-    /// Closed panes shrinking away, and the ticks until they are freed: one
-    /// freed while shown would vanish mid-motion.
-    closing: Vec<(Pane, u32)>,
-    ticks:   u32,
+    hand:       Option<PointerKind>,
+    workbench:  Workbench,
+    inspection: Option<Inspection>,
+    ticks:      u32,
 }
 
 impl Script {
@@ -135,97 +202,66 @@ impl Script {
         }
     }
 
-    /// Opens a pane on `target`, tethered to `point` on it; a pane already
-    /// open on it comes back to the viewer instead.
+    /// Opens or retargets the Inspector station on `target`.
     fn inspect(&mut self, target: PrimRef, point: Vec3) {
-        let own = self.own.id();
-        if let Some(open) = self
-            .open
-            .iter()
-            .find(|open| same(&open.inspection.target(), &target))
-        {
-            stand_beside(&open.pane, point, own);
-            return;
-        }
         let Some(mut inspection) = Inspection::of(target, Some(point)) else {
             return;
         };
-        let pane = match Pane::new(COLUMNS, None) {
-            Ok(pane) => pane,
-            Err(err) => {
-                eprintln!("inspector: pane: {err:?}");
-                return;
-            }
-        };
-        // Filled first, so the pane is measured at the height it will show.
-        if let Err(err) = inspection.fill(&pane) {
-            eprintln!("inspector: blocks: {err:?}");
+        if let Some(mut previous) = self.inspection.take() {
+            inspection.set_folds(previous.folds());
+            previous.finish();
         }
-        stand_beside(&pane, point, own);
-        pane.set_tether(inspection.anchor());
-        pane.set_shown(true);
-        if self.open.len() >= MAX_OPEN {
-            self.close(0);
-        }
-        self.open.push(Open { inspection, pane });
+        let desktop = self.hand == Some(PointerKind::Screen);
+        self.workbench.show(desktop);
+        self.workbench.fill(&mut inspection);
+        self.inspection = Some(inspection);
     }
 
-    fn close(&mut self, index: usize) {
-        if index >= self.open.len() {
-            return;
+    fn close(&mut self) {
+        if let Some(mut inspection) = self.inspection.take() {
+            inspection.finish();
         }
-        let mut closed = self.open.remove(index);
-        closed.inspection.finish();
-        closed.pane.set_tether(None);
-        closed.pane.set_shown(false);
-        self.closing.push((closed.pane, ROLL_AWAY_TICKS));
+        self.workbench.dismiss();
     }
 
-    fn close_all(&mut self) {
-        while let Some(newest) = self.open.len().checked_sub(1) {
-            self.close(newest);
-        }
-    }
-
-    /// Answers each pane, and redraws its blocks after any change and every
+    /// Answers all three station panes, and redraws after any change and every
     /// few ticks.
     fn step_panes(&mut self) {
         self.ticks = (self.ticks + 1) % REFRESH_TICKS;
         let refresh = self.ticks == 0;
-        let mut closing = Vec::new();
-        for (index, open) in self.open.iter_mut().enumerate() {
-            let events = open.pane.events();
-            let mut next = None;
-            for event in &events {
-                match open.inspection.apply(event) {
-                    Asked::Nothing => {}
-                    Asked::Close => closing.push(index),
-                    Asked::Inspect(target) => next = Some(target),
-                }
-            }
-            // Moving on from what this pane shows keeps the pane where it
-            // floats, and what it had unfolded.
-            if let Some(target) = next
-                && let Some(mut inspection) = Inspection::of(target, None)
-            {
-                inspection.set_folds(open.inspection.folds());
-                open.inspection.finish();
-                open.inspection = inspection;
-            }
-            if (refresh || !events.is_empty())
-                && let Err(err) = open.inspection.fill(&open.pane)
-            {
-                eprintln!("inspector: blocks: {err:?}");
+        let events = self.workbench.events();
+        let Some(inspection) = &mut self.inspection else {
+            return;
+        };
+        let mut close = false;
+        let mut toggle_dock = false;
+        let mut next = None;
+        for event in &events {
+            match inspection.apply(event) {
+                Asked::Nothing => {}
+                Asked::Close => close = true,
+                Asked::ToggleDock => toggle_dock = true,
+                Asked::Inspect(target) => next = Some(target),
             }
         }
-        closing.dedup();
-        for index in closing.into_iter().rev() {
-            self.close(index);
+        if close {
+            self.close();
+            return;
         }
-        for (_, left) in &mut self.closing {
-            *left = left.saturating_sub(1);
+        if toggle_dock {
+            let docked = !self.workbench.docked;
+            self.workbench.set_docked(docked);
         }
-        self.closing.retain(|(_, left)| *left > 0);
+        if let Some(target) = next
+            && let Some(mut switched) = Inspection::of(target, None)
+        {
+            switched.set_folds(inspection.folds());
+            inspection.finish();
+            *inspection = switched;
+        }
+        if refresh || !events.is_empty() || toggle_dock {
+            self.workbench.fill(inspection);
+        }
     }
 }
 
@@ -247,30 +283,19 @@ fn hold_documents_lens(held: bool) {
     }
 }
 
-fn same(a: &PrimRef, b: &PrimRef) -> bool {
-    a.document == b.document && a.prim == b.prim
-}
-
-/// Floats `pane` at reading distance beside `point`, as seen from the eye.
-fn stand_beside(pane: &Pane, point: Vec3, own: DocumentId) {
-    if let Some(eye) = camera_pose() {
-        pane.set_floating(stand::stand(eye.translation, point, pane.size(), own));
-    }
-}
-
 impl ScriptBehavior for Script {
     fn init() -> anyhow::Result<Self> {
         Ok(Self {
-            tool:    Tool::new(
+            tool:       Tool::new(
                 "Inspector",
                 "Shows what anything is, and nudges where it stands.",
                 Some(&glyph::mark()),
             )?,
-            own:     script_document()?,
-            hand:    None,
-            open:    Vec::new(),
-            closing: Vec::new(),
-            ticks:   0,
+            own:        script_document()?,
+            hand:       None,
+            workbench:  Workbench::new()?,
+            inspection: None,
+            ticks:      0,
         })
     }
 
@@ -285,15 +310,10 @@ impl ScriptBehavior for Script {
                 ToolEvent::Deactivate => {
                     self.hand = None;
                     hold_documents_lens(false);
-                    self.close_all();
+                    self.close();
                 }
                 ToolEvent::Pressed(ToolButton::Primary) if self.hand.is_some() => self.press(),
-                // The grip squeezed on nothing: put away the newest pane.
-                ToolEvent::Pressed(ToolButton::Secondary) if self.hand.is_some() => {
-                    if let Some(newest) = self.open.len().checked_sub(1) {
-                        self.close(newest);
-                    }
-                }
+                ToolEvent::Pressed(ToolButton::Secondary) if self.hand.is_some() => self.close(),
                 ToolEvent::SetState(_)
                 | ToolEvent::Pressed(_)
                 | ToolEvent::Released(_)
@@ -305,10 +325,12 @@ impl ScriptBehavior for Script {
     }
 
     fn update(&mut self, tick: Tick) -> anyhow::Result<()> {
-        // Each tether follows what it describes as physics or others move it.
-        for open in &self.open {
-            open.pane.set_tether(open.inspection.anchor());
-        }
+        // Tether the properties pane to the inspected prim while standing on
+        // the arc; clear it when docked to the desktop edges.
+        let tether = (!self.workbench.docked)
+            .then(|| self.inspection.as_ref().and_then(Inspection::anchor))
+            .flatten();
+        self.workbench.properties.set_tether(tether);
         api::update(tick.dt)?;
         Ok(())
     }

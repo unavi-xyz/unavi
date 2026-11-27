@@ -36,12 +36,14 @@ const UNDERLINE_DROP: f32 = 0.14;
 /// What a rectangle is filled as. The binding chooses the colour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fill {
-    /// Under what the pointer is over, and behind an action.
+    /// Behind an action or unselected choice.
     Tint,
+    /// Under what the pointer is over, eased smoothly.
+    Hover,
     Rule,
-    /// The unlit part of a slider, meter or toggle.
+    /// The unlit part of a toggle or scroll rail.
     Track,
-    /// The lit part of a slider, meter or toggle.
+    /// The lit part of a toggle.
     Lit,
     /// Under what is pressed, selected or primary.
     Accent,
@@ -50,6 +52,15 @@ pub enum Fill {
     Underline,
     /// A line under what has the keyboard.
     Focus,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeterRun {
+    pub rect:     Rect,
+    pub level:    f32,
+    pub attended: bool,
+    /// The id a press on this run reports.
+    pub target:   Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -76,16 +87,26 @@ pub struct RectRun {
 /// Everything a pane draws, back to front within each list.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Runs {
-    pub text:  Vec<TextRun>,
-    pub rects: Vec<RectRun>,
+    pub text:   Vec<TextRun>,
+    pub rects:  Vec<RectRun>,
+    pub meters: Vec<MeterRun>,
     /// What the pointer and keyboard put on the pane, drawn after every
     /// other rectangle so a change in them does not shift the rest.
-    marks:     Vec<RectRun>,
+    marks:      Vec<RectRun>,
 }
 
 impl Runs {
     fn rect(&mut self, rect: Rect, fill: Fill, target: Option<u32>) {
         self.rects.push(RectRun { rect, fill, target });
+    }
+
+    fn meter(&mut self, rect: Rect, level: f32, attended: bool, target: Option<u32>) {
+        self.meters.push(MeterRun {
+            rect,
+            level,
+            attended,
+            target,
+        });
     }
 
     fn mark(&mut self, rect: Rect, fill: Fill, target: Option<u32>) {
@@ -206,7 +227,7 @@ impl Pane {
             if select.selected {
                 runs.mark(whole, Fill::Accent, Some(select.id));
             } else if view.hovered == Some(select.id) {
-                runs.mark(whole, Fill::Tint, Some(select.id));
+                runs.mark(whole, Fill::Hover, Some(select.id));
             }
         }
         for item in &row.items {

@@ -19,6 +19,10 @@ use crate::{
     unavi::vui::api::PaneEvent,
     wired::{
         core::ids::PrimRef,
+        event::messaging::{
+            self,
+            Scope,
+        },
         scene::{
             document::{
                 Document,
@@ -50,6 +54,7 @@ mod row {
     pub const DELETE: u32 = 48;
     pub const MAKE_LOCAL: u32 = 49;
     pub const CLOSE: u32 = 50;
+    pub const TOGGLE_DOCK: u32 = 51;
     /// Component cards count up from here, [`CARD_STRIDE`] ids each: the
     /// heading, then its fields.
     pub const CARD: u32 = 200;
@@ -67,8 +72,16 @@ const OPEN_AT_FIRST: [&str; 1] = [attributes::TRANSFORM];
 pub enum Asked {
     Nothing,
     Close,
+    ToggleDock,
     /// Inspect this prim instead: one chosen in the hierarchy.
     Inspect(PrimRef),
+}
+
+fn notify(message: &str) {
+    let payload = format!("Inspector\n{message}");
+    if let Err(err) = messaging::emit("unavi.notice", payload.as_bytes(), None, Scope::Global) {
+        eprintln!("inspector: notice: {err:?}");
+    }
 }
 
 /// What an inspection has unfolded, carried to the next prim inspected from
@@ -134,12 +147,6 @@ impl Inspection {
         Some(inspection)
     }
 
-    /// The prim inspected.
-    #[must_use]
-    pub fn target(&self) -> PrimRef {
-        self.at(self.hit_prim)
-    }
-
     /// What is unfolded, to carry to the next prim inspected from this pane.
     #[must_use]
     pub fn folds(&self) -> Folds {
@@ -172,9 +179,14 @@ impl Inspection {
     pub fn apply(&mut self, event: &PaneEvent) -> Asked {
         match *event {
             PaneEvent::Pressed(row::CLOSE) => return Asked::Close,
+            PaneEvent::Pressed(row::TOGGLE_DOCK) => return Asked::ToggleDock,
             PaneEvent::Pressed(row::DELETE) => {
-                if let Err(err) = self.delete() {
-                    eprintln!("inspector: delete: {err}");
+                match self.delete() {
+                    Ok(()) => notify("Deleted"),
+                    Err(err) => {
+                        eprintln!("inspector: delete: {err}");
+                        notify("Could not delete");
+                    }
                 }
                 return Asked::Close;
             }
@@ -182,8 +194,11 @@ impl Inspection {
             // inspection's document is gone.
             PaneEvent::Pressed(row::MAKE_LOCAL) => {
                 match self.make_local() {
-                    Ok(()) => println!("inspector: made local"),
-                    Err(err) => eprintln!("inspector: make local: {err}"),
+                    Ok(()) => notify("Made local"),
+                    Err(err) => {
+                        eprintln!("inspector: make local: {err}");
+                        notify("Could not make local");
+                    }
                 }
                 return Asked::Close;
             }

@@ -80,7 +80,7 @@ impl Target {
                 point: hit.point,
             }),
             Ok(None) => {
-                println!("physgun: hit document not loaded");
+                crate::notify("Target document is still loading");
                 None
             }
             Err(err) => {

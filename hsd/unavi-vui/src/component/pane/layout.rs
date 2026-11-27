@@ -22,12 +22,15 @@ use crate::{
     face::measure::text,
 };
 
-/// Share of a form's width the labels take.
-const LABEL_SHARE: f32 = 0.4;
+/// Bounds on a form's proportional label tab stop, as fractions of block width.
+const MIN_LABEL_SHARE: f32 = 0.25;
+const MAX_LABEL_SHARE: f32 = 0.48;
+/// Proportional gutter in ems between a label or table column and its neighbour.
+const GUTTER: f32 = 0.85;
 /// Ems a tree row steps in for each level of depth.
-const INDENT: f32 = 2.0 * COLUMN;
+const INDENT: f32 = 1.2;
 /// Ems a tree row reserves for its fold mark.
-const FOLD_EM: f32 = 2.0 * COLUMN;
+const FOLD_EM: f32 = 1.2;
 
 /// The pane's body once laid out.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -211,12 +214,20 @@ fn heights(blocks: &[Block], lines: u32) -> Vec<u32> {
 fn block_rows(block: &Block, width: f32) -> (Vec<LaidRow>, usize) {
     match &block.kind {
         Kind::Text(spans) => (text_rows(spans, width), 0),
-        Kind::Form(rows) => (
-            rows.iter()
-                .map(|row| form_row(row.id, &row.label, &row.control, width))
-                .collect(),
-            0,
-        ),
+        Kind::Form(rows) => {
+            let max_label = rows
+                .iter()
+                .map(|row| text::width(&row.label))
+                .fold(0.0_f32, f32::max);
+            let label_width =
+                (max_label + GUTTER).clamp(width * MIN_LABEL_SHARE, width * MAX_LABEL_SHARE);
+            (
+                rows.iter()
+                    .map(|row| form_row(row.id, &row.label, &row.control, label_width, width))
+                    .collect(),
+                0,
+            )
+        }
         Kind::Table(table) => table_rows(table, width),
         Kind::Tree(nodes) => (nodes.iter().map(|node| tree_row(node, width)).collect(), 0),
         Kind::Bar(items) => {
@@ -270,12 +281,11 @@ fn shown(content: &str, room: f32, x: f32, tone: Tone) -> Item {
     }
 }
 
-fn form_row(id: u32, label: &str, control: &Control, width: f32) -> LaidRow {
-    let label_width = width * LABEL_SHARE;
+fn form_row(id: u32, label: &str, control: &Control, label_width: f32, width: f32) -> LaidRow {
     let x = PAD_X + label_width;
-    let room = width - label_width;
+    let room = (width - label_width).max(0.0);
     LaidRow::of(vec![
-        shown(label, label_width - COLUMN, PAD_X, Tone::Body),
+        shown(label, (label_width - GUTTER).max(0.0), PAD_X, Tone::Body),
         Item::Control {
             id,
             x,
@@ -286,15 +296,27 @@ fn form_row(id: u32, label: &str, control: &Control, width: f32) -> LaidRow {
 }
 
 fn table_rows(table: &Table, width: f32) -> (Vec<LaidRow>, usize) {
+    let total_weight: u32 = table
+        .columns
+        .iter()
+        .map(|column| column.columns.max(1))
+        .sum();
+    let natural_width = total_weight as f32 * COLUMN;
+    let scale = if natural_width > 0.0 && natural_width > width {
+        width / natural_width
+    } else {
+        1.0
+    };
     let cells = |cells: &[SmolStr], tone: Tone| {
         let mut x = PAD_X;
         let mut items = Vec::new();
         for (cell, column) in cells.iter().zip(&table.columns) {
-            let column_width = (column.columns as f32 * COLUMN).min(PAD_X + width - x);
-            if column_width <= COLUMN {
+            let requested = column.columns.max(1) as f32 * COLUMN * scale;
+            let column_width = requested.min((PAD_X + width - x).max(0.0));
+            if column_width <= GUTTER {
                 break;
             }
-            items.push(shown(cell, column_width - COLUMN, x, tone));
+            items.push(shown(cell, (column_width - GUTTER).max(0.0), x, tone));
             x += column_width;
         }
         items

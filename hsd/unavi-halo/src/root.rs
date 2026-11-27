@@ -1,10 +1,5 @@
-//! The root form: what the halo opens as.
-//!
-//! The middle of a bed and the four keys on its cross: the hand in the
-//! middle, going home above it, places to its right, the pocket below and
-//! the self to its left. The corners stay empty. A slot is a child of the
-//! root in that order, because a bed puts its first child in the middle and
-//! the next four up, right, down and left.
+//! The root form: a radial ring of four sector motes around the central glass
+//! orb: Home up, Places right, Hand down, and Visor left.
 //!
 //! Home keeps up, which is its fixed sense. A slot is never reordered and
 //! never repurposed after this. That is the basis of eyes-free use, and it
@@ -38,9 +33,8 @@ const MOUNT: Mount = Mount {
     bearing:  Bearing::Sight,
 };
 
-/// The most motes a level draws on one page: the way back and eight more,
-/// the keys of a bed. The root has five, so it is drawn whole and a root
-/// that paged would not be a root.
+/// The most motes a level draws on one page: the way back at the centre and
+/// eight radial slots around the ring.
 const CAPACITY: u32 = 9;
 
 pub struct Root {
@@ -48,13 +42,11 @@ pub struct Root {
     pub home:  Mote,
     /// Outward: where you can go.
     pub nav:   Mote,
-    /// What can be at hand, in the middle.
+    /// What can be at hand.
     pub tools: Mote,
     /// Under Hand, before the tools: take back and put back the last edit.
     pub undo:  Mote,
     pub redo:  Mote,
-    /// Who you are to the world: holds the visor.
-    pub me:    Mote,
     /// The lenses worn over the world, one toggle each.
     pub visor: Mote,
     pub orbit: Orbit,
@@ -71,7 +63,7 @@ fn wear(mote: &Mote, name: &str, rows: &glyph::Rows) {
 impl Root {
     pub fn new() -> anyhow::Result<Self> {
         let level = Mote::new(Kind::Group, "Halo")?;
-        level.set_arrange(Arrange::Bed);
+        level.set_arrange(Arrange::Orbit);
 
         let home = Mote::new(Kind::Cast, "Home")?;
         home.set_description("Go to your home space.")?;
@@ -80,13 +72,13 @@ impl Root {
 
         let nav = Mote::new(Kind::Group, "Places")?;
         nav.set_description("Discover spaces to visit.")?;
-        nav.set_arrange(Arrange::Bed);
+        nav.set_arrange(Arrange::Orbit);
         nav.set_tint(Some(palette::NAV));
         wear(&nav, "Places", &glyph::NAV);
 
         let tools = Mote::new(Kind::Group, "Hand")?;
         tools.set_description("Tools you can pick up.")?;
-        tools.set_arrange(Arrange::Bed);
+        tools.set_arrange(Arrange::Orbit);
         tools.set_tint(Some(palette::TOOLS));
         wear(&tools, "Hand", &glyph::TOOLS);
 
@@ -100,30 +92,15 @@ impl Root {
         tools.add_child(&undo);
         tools.add_child(&redo);
 
-        // What you carry. Nothing can be filed into it yet, and its place is
-        // held so the cross is whole.
-        let pocket = Mote::new(Kind::Group, "Pocket")?;
-        pocket.set_description("What you carry.")?;
-        pocket.set_arrange(Arrange::Bed);
-        pocket.set_tint(Some(palette::POCKET));
-        wear(&pocket, "Pocket", &glyph::POCKET);
-
-        let me = Mote::new(Kind::Group, "Self")?;
-        me.set_description("Your relation to the world.")?;
-        me.set_arrange(Arrange::Bed);
-        me.set_tint(Some(palette::SELF));
-        wear(&me, "Self", &glyph::SELF);
-
         let visor = Mote::new(Kind::Group, "Visor")?;
         visor.set_description("Lenses to augment your vision.")?;
-        visor.set_arrange(Arrange::Bed);
+        visor.set_arrange(Arrange::Orbit);
         visor.set_tint(Some(palette::SELF));
         wear(&visor, "Visor", &glyph::VISOR);
-        me.add_child(&visor);
 
-        // The middle, then clockwise from the top: hand, home up, places
-        // right, pocket down, self left.
-        for slot in [&tools, &home, &nav, &pocket, &me] {
+        // Clockwise from the top around the central glass orb: Home up, Places
+        // right, Hand down, Visor left.
+        for slot in [&home, &nav, &tools, &visor] {
             level.add_child(slot);
         }
 
@@ -138,7 +115,6 @@ impl Root {
             tools,
             undo,
             redo,
-            me,
             visor,
             orbit,
         })

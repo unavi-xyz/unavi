@@ -65,6 +65,10 @@ use crate::{
     },
     wired::{
         core::ids::PrimRef,
+        event::messaging::{
+            self,
+            Scope,
+        },
         input::{
             device::{
                 self,
@@ -179,7 +183,6 @@ impl Script {
 
     fn grab(&self) {
         let Some(aim) = self.aim() else {
-            println!("physgun: nothing to aim with");
             return;
         };
         let Some(mut target) = Target::under(&aim).filter(unlocked) else {
@@ -226,7 +229,7 @@ impl Script {
             return;
         };
         if !element.doc.may_write() {
-            println!("physgun: that is not yours to move");
+            notify("Not yours to move");
             return;
         }
         let (element, label) = if copy {
@@ -377,7 +380,7 @@ impl Script {
             prim:     target.prim,
         })?;
         if !element.doc.may_write() {
-            println!("physgun: that is not yours to change");
+            notify("Not yours to change");
             return None;
         }
         Some(element)
@@ -567,6 +570,14 @@ fn body_of(target: &mut Target) -> Option<RigidBodyKind> {
     }
 }
 
+/// Routes a short refusal to the shell's in-world notice pane.
+pub(crate) fn notify(message: &str) {
+    let payload = format!("Physgun\n{message}");
+    if let Err(err) = messaging::emit("unavi.notice", payload.as_bytes(), None, Scope::Global) {
+        eprintln!("physgun: notice: {err:?}");
+    }
+}
+
 /// Whether `target` may be grabbed or changed: anything locked is left be.
 fn unlocked(target: &Target) -> bool {
     let locked = is_locked(&PrimRef {
@@ -574,7 +585,7 @@ fn unlocked(target: &Target) -> bool {
         prim:     target.prim,
     });
     if locked {
-        println!("physgun: that is locked");
+        notify("That is locked");
     }
     !locked
 }

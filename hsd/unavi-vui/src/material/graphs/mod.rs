@@ -46,10 +46,9 @@ use crate::{
     not(test),
     expect(dead_code, reason = "no surface draws cells from these yet")
 )]
-mod cell;
+pub mod cell;
 #[cfg(test)] mod interp;
 pub mod matrix;
-#[expect(dead_code, reason = "no surface draws a meter yet")]
 pub mod meter;
 mod net;
 #[expect(dead_code, reason = "no surface draws a picture yet")]

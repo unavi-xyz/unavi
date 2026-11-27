@@ -303,10 +303,15 @@ impl Vui {
             if !slot.shown && !slot.panel.is_visible() {
                 continue;
             }
-            let anchor = self.anchor(index, &gaze)?;
+            let mut anchor = self.anchor(index, &gaze)?;
             let Some(slot) = &mut self.slots[index] else {
                 continue;
             };
+            if let Some(moved) = slot.panel.reposition(&gaze, anchor) {
+                slot.panel.place(&self.doc, &moved)?;
+                slot.anchor = Some(moved);
+                anchor = moved;
+            }
             let events = slot
                 .panel
                 .update(&self.doc, &gaze, anchor, delta, self.now)?;

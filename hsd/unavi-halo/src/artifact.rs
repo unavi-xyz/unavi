@@ -1,12 +1,11 @@
-//! The body of whatever is in hand: a glowing core with orbiters, wearing the
-//! held tool's own colour, shown only while something is held.
+//! The body of whatever is in hand: a frosted-glass and white-stone monolith
+//! stylus with a tinted crystal emitter wearing the held tool's colour, shown
+//! only while a tool is held.
 //!
 //! It rides at [`wired_guest::xform::tool_pose`], ahead of the tool hand in VR
 //! and in front of the viewer on desktop. A tool fires from the same pose — the
 //! physgun's muzzle *is* this body — so without it a beam starts in empty air
 //! and nothing says a tool is running at all.
-
-use std::f32::consts::TAU;
 
 use wired_guest::{
     math::{
@@ -15,14 +14,16 @@ use wired_guest::{
         Transform,
         Vec3,
     },
-    xform::{
-        hidden,
-        yaw,
-    },
+    style,
+    xform::hidden,
 };
 
 use crate::{
-    unavi::shapes::api::Cuboid,
+    unavi::shapes::api::{
+        Cone,
+        Cuboid,
+        Sphere,
+    },
     wired::scene::{
         document::{
             Document,
@@ -30,81 +31,124 @@ use crate::{
             script_document,
         },
         properties::{
+            AlphaMode,
             Material,
             Property,
         },
     },
 };
 
-const CORE_SIZE: f32 = 0.045;
-const ORBITER_SIZE: f32 = 0.018;
-const ORBITERS: usize = 3;
-const ORBIT_RADIUS: f32 = 0.06;
-const SPIN_IDLE: f32 = 0.8;
-const SPIN_ACTIVE: f32 = 3.0;
-const TILT: f32 = 0.35;
+/// Monolith shaft dimensions (metres), pointing along `-Z`.
+const SHAFT_SIZE: Vec3 = Vec3::new(0.022, 0.026, 0.092);
+const SHAFT_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 0.048);
+/// Dark-ink architectural collar separating the grip from the emitter.
+const COLLAR_SIZE: Vec3 = Vec3::new(0.028, 0.032, 0.012);
+const COLLAR_OFFSET: Vec3 = Vec3::new(0.0, 0.0, 0.002);
+/// Tapered frosted-glass emitter shroud ahead of the collar.
+const SHROUD_RADIUS: f32 = 0.016;
+const SHROUD_HEIGHT: f32 = 0.038;
+const SHROUD_OFFSET: Vec3 = Vec3::new(0.0, 0.0, -0.022);
+/// Tinted crystal core at the muzzle.
+const EMITTER_RADIUS: f32 = 0.011;
+const EMITTER_OFFSET: Vec3 = Vec3::new(0.0, 0.0, -0.018);
+/// Gentle breathing float amplitude and rate.
+const BREATH_AMP: f32 = 0.0025;
+const BREATH_RATE: f32 = 2.2;
 /// How fast it grows in and out of the hand.
-const SPEED: f32 = 5.0;
+const SPEED: f32 = 5.5;
 
 pub struct Artifact {
-    doc:      Document,
-    root:     (u64, u64),
-    core:     (u64, u64),
-    orbiters: Vec<(u64, u64)>,
-    spin:     f32,
+    doc:     Document,
+    root:    (u64, u64),
+    body:    (u64, u64),
+    shroud:  (u64, u64),
+    emitter: (u64, u64),
+    phase:   f32,
     /// How far out it is, 0 to 1, so appearing and going away are the same
     /// motion run in opposite directions.
-    out:      f32,
+    out:     f32,
 }
 
 impl Artifact {
     pub fn new() -> anyhow::Result<Self> {
         let doc = script_document()?;
         let root = doc.create_prim(Layer::Local, None)?;
-        let core = Cuboid::new(Vec3::splat(CORE_SIZE)).mesh()?;
+        let body = doc.create_prim(Layer::Local, Some(root))?;
 
-        let mut batch = doc
-            .local()
+        let shaft = Cuboid::new(SHAFT_SIZE).mesh()?;
+        let collar = Cuboid::new(COLLAR_SIZE).mesh()?;
+        let shroud_shape = Cone::new(SHROUD_RADIUS, SHROUD_HEIGHT);
+        let _ = shroud_shape.set_resolution(6);
+        let shroud = shroud_shape.mesh()?;
+        let emitter_shape = Sphere::new(EMITTER_RADIUS);
+        let _ = emitter_shape.set_subdivisions(2);
+        let emitter = emitter_shape.mesh()?;
+
+        let half_turn = 0.5_f32.sqrt();
+        let point_forward = Quat::new(-half_turn, 0.0, 0.0, half_turn);
+
+        doc.local()
             .set(root, Property::Transform(hidden()))
-            .set(core, Property::Parent(Some(root)))
-            .set(core, Property::Transform(hidden()));
-
-        let mut orbiters = Vec::with_capacity(ORBITERS);
-        for _ in 0..ORBITERS {
-            let orbiter = Cuboid::new(Vec3::splat(ORBITER_SIZE)).mesh()?;
-            batch = batch
-                .set(orbiter, Property::Parent(Some(root)))
-                .set(orbiter, Property::Transform(hidden()));
-            orbiters.push(orbiter);
-        }
-        batch.flush()?;
+            .set(body, Property::Transform(Transform::IDENTITY))
+            .set(shaft, Property::Parent(Some(body)))
+            .set(
+                shaft,
+                Property::Transform(Transform::from_translation(SHAFT_OFFSET)),
+            )
+            .set(shaft, Property::Material(stone()))
+            .set(collar, Property::Parent(Some(body)))
+            .set(
+                collar,
+                Property::Transform(Transform::from_translation(COLLAR_OFFSET)),
+            )
+            .set(collar, Property::Material(ink_collar()))
+            .set(shroud, Property::Parent(Some(body)))
+            .set(
+                shroud,
+                Property::Transform(Transform::new(SHROUD_OFFSET, point_forward, Vec3::ONE)),
+            )
+            .set(shroud, Property::Material(frosted_glass(style::FROST_GROUND)))
+            .set(emitter, Property::Parent(Some(body)))
+            .set(
+                emitter,
+                Property::Transform(Transform::from_translation(EMITTER_OFFSET)),
+            )
+            .set(emitter, Property::Material(emitter_mat(style::BLUE)))
+            .flush()?;
 
         Ok(Self {
             doc,
             root,
-            core,
-            orbiters,
-            spin: 0.0,
+            body,
+            shroud,
+            emitter,
+            phase: 0.0,
             out: 0.0,
         })
     }
 
-    /// Dresses it in the held tool's colour. Materials are written only when
-    /// the tool changes, never per frame.
+    /// Dresses the crystal emitter and frosted shroud in the held tool's
+    /// colour. Materials are written only when the tool changes, never per
+    /// frame.
     pub fn wear(&self, color: Color) {
-        let mut batch = self
+        let tint = Color {
+            r: color.r.mul_add(0.28, style::FROST_GROUND.r * 0.72),
+            g: color.g.mul_add(0.28, style::FROST_GROUND.g * 0.72),
+            b: color.b.mul_add(0.28, style::FROST_GROUND.b * 0.72),
+            a: 0.52,
+        };
+        let result = self
             .doc
             .local()
-            .set(self.core, Property::Material(lit(color, 0.6)));
-        for &orbiter in &self.orbiters {
-            batch = batch.set(orbiter, Property::Material(lit(color, 0.75)));
-        }
-        if let Err(err) = batch.flush() {
+            .set(self.shroud, Property::Material(frosted_glass(tint)))
+            .set(self.emitter, Property::Material(emitter_mat(color)))
+            .flush();
+        if let Err(err) = result {
             eprintln!("halo: wear artifact: {err:?}");
         }
     }
 
-    /// Rides `pose`, spinning faster the further out it is.
+    /// Rides `pose` with a calm breathing settle while held.
     pub fn update(&mut self, pose: &Transform, held: bool, delta: f32) -> anyhow::Result<()> {
         let step = delta * SPEED;
         self.out = if held {
@@ -113,6 +157,10 @@ impl Artifact {
             (self.out - step).max(0.0)
         };
 
+        // Cubic ease-out for crisp arrival without bounce.
+        let left = 1.0 - self.out;
+        let eased = (left * left).mul_add(-left, 1.0);
+
         self.doc
             .local()
             .set(
@@ -120,7 +168,7 @@ impl Artifact {
                 Property::Transform(Transform {
                     translation: pose.translation,
                     rotation:    pose.rotation,
-                    scale:       Vec3::splat(self.out),
+                    scale:       Vec3::splat(eased),
                 }),
             )
             .flush()?;
@@ -128,49 +176,71 @@ impl Artifact {
             return Ok(());
         }
 
-        self.spin = delta.mul_add(
-            self.out.mul_add(SPIN_ACTIVE - SPIN_IDLE, SPIN_IDLE),
-            self.spin,
-        );
-        let mut batch = self.doc.local().set(
-            self.core,
-            Property::Transform(Transform {
-                translation: Vec3::ZERO,
-                rotation:    yaw(self.spin),
-                scale:       Vec3::ONE,
-            }),
-        );
-        for (index, &orbiter) in self.orbiters.iter().enumerate() {
-            let phase = self.spin + index as f32 * TAU / ORBITERS as f32;
-            batch = batch.set(
-                orbiter,
-                Property::Transform(Transform {
-                    translation: Vec3::new(
-                        ORBIT_RADIUS * phase.cos(),
-                        ORBIT_RADIUS * TILT * (phase * 2.0).sin(),
-                        ORBIT_RADIUS * phase.sin(),
-                    ),
-                    rotation:    Quat::IDENTITY,
-                    scale:       Vec3::ONE,
-                }),
-            );
-        }
-        batch.flush()?;
+        self.phase = delta.mul_add(BREATH_RATE, self.phase);
+        let bob = BREATH_AMP * self.phase.sin();
+        self.doc
+            .local()
+            .set(
+                self.body,
+                Property::Transform(Transform::from_translation(Vec3::new(0.0, bob, 0.0))),
+            )
+            .flush()?;
         Ok(())
     }
 }
 
-const fn lit(color: Color, glow: f32) -> Material {
+const fn stone() -> Material {
+    Material {
+        base_color:   Some(style::BG),
+        emissive:     None,
+        metallic:     Some(0.05),
+        roughness:    Some(0.72),
+        alpha_mode:   None,
+        alpha_cutoff: None,
+        double_sided: None,
+    }
+}
+
+const fn ink_collar() -> Material {
+    Material {
+        base_color:   Some(style::FG_2),
+        emissive:     None,
+        metallic:     Some(0.35),
+        roughness:    Some(0.38),
+        alpha_mode:   None,
+        alpha_cutoff: None,
+        double_sided: None,
+    }
+}
+
+const fn frosted_glass(color: Color) -> Material {
+    Material {
+        base_color:   Some(Color {
+            r: color.r,
+            g: color.g,
+            b: color.b,
+            a: 0.52,
+        }),
+        emissive:     None,
+        metallic:     Some(0.0),
+        roughness:    Some(0.18),
+        alpha_mode:   Some(AlphaMode::Blend),
+        alpha_cutoff: None,
+        double_sided: Some(true),
+    }
+}
+
+const fn emitter_mat(color: Color) -> Material {
     Material {
         base_color:   Some(color),
         emissive:     Some(Color {
-            r: color.r * glow,
-            g: color.g * glow,
-            b: color.b * glow,
+            r: color.r * 0.55,
+            g: color.g * 0.55,
+            b: color.b * 0.55,
             a: 1.0,
         }),
-        metallic:     Some(0.0),
-        roughness:    Some(0.5),
+        metallic:     Some(0.1),
+        roughness:    Some(0.25),
         alpha_mode:   None,
         alpha_cutoff: None,
         double_sided: None,

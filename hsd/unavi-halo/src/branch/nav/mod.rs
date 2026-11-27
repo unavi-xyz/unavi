@@ -430,7 +430,7 @@ fn build(listing: &Listing, icon: Option<(u64, u64)>) -> Option<Space> {
     let group = Mote::new(Kind::Group, &label(listing)?).ok()?;
     let people = people(listing);
     group.set_description(&people).ok()?;
-    group.set_arrange(Arrange::Bed);
+    group.set_arrange(Arrange::Orbit);
     group.set_tint(Some(color));
     // The space wears its beacon's mark: in the grid it reads as the marker
     // it is, and opening it still shows the cast and beacon motes beneath.

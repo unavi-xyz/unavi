@@ -1,6 +1,5 @@
 use bevy::prelude::*;
 use bevy_mod_openxr::exts::OxrExtensions;
-use bevy_mod_xr::hand_debug_gizmos::HandGizmosPlugin;
 use bevy_xr_utils::{
     actions::XRUtilsActionsPlugin,
     tracking_utils::TrackingUtilitiesPlugin,
@@ -33,7 +32,6 @@ impl Plugin for XrPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
             XRUtilsActionsPlugin,
-            HandGizmosPlugin,
             TrackingUtilitiesPlugin,
             TransformUtilitiesPlugin,
         ))

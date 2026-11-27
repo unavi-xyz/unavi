@@ -14,7 +14,7 @@ use wired_guest::{
 
 use crate::{
     horizon,
-    unavi::shapes::api::Cuboid,
+    unavi::shapes::api::Cylinder,
     wired::{
         scene::{
             document::{
@@ -31,8 +31,9 @@ use crate::{
     },
 };
 
-pub const GROUND_SIZE: f32 = 30.0;
+pub const GROUND_RADIUS: f32 = horizon::FADE_END;
 const GROUND_THICK: f32 = 0.5;
+const GROUND_SEGMENTS: u32 = 64;
 
 /// How much of the document's hue the ground takes, as a mix fraction of
 /// linear colour.
@@ -52,7 +53,8 @@ pub fn tint(id: (u64, u64, u64, u64)) -> Color {
 
 pub fn build(doc: &Document, id: (u64, u64, u64, u64)) -> anyhow::Result<()> {
     let color = tint(id);
-    let shape = Cuboid::new(Vec3::new(GROUND_SIZE, GROUND_THICK, GROUND_SIZE));
+    let shape = Cylinder::new(GROUND_RADIUS, GROUND_THICK);
+    shape.set_resolution(GROUND_SEGMENTS)?;
     let prim = shape.mesh()?;
 
     doc.local()

@@ -66,7 +66,7 @@ impl Plugin for UnaviPlugin {
                 primary_window: Some(Window {
                     name: Some("unavi".to_string()),
                     title: "UNAVI".to_string(),
-                    window_theme: Some(WindowTheme::Dark),
+                    window_theme: Some(WindowTheme::Light),
                     // On the web this is every browser shortcut at once,
                     // reload and dev tools included. `unavi_input` holds back
                     // the few keys the app actually binds instead.

@@ -2,13 +2,13 @@
   margin-bottom: var(--space-5);
 }
 
-/* Two cells and a label. The lit cell shows the state: left off, right on. */
+/* Two cells in a bordered track plus explicit ON/OFF label. */
 .xr-toggle {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
-  padding: var(--space-1) 0;
+  padding: var(--space-1) var(--space-2);
   background: var(--bg);
   border: none;
   color: var(--muted);
@@ -21,12 +21,28 @@
   transition: color var(--dur-hover) var(--ease);
 }
 
-.xr-toggle:hover {
+.xr-toggle:hover,
+.xr-toggle.on {
   color: var(--fg);
+}
+
+.xr-toggle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .xr-toggle .cells {
   gap: var(--space-1);
+  padding: 2px;
+  border: 1px solid var(--rule);
+}
+
+.xr-toggle.on .cells {
+  border-color: var(--blue);
+}
+
+.xr-toggle .cell.off {
+  background: var(--fg-2);
 }
 
 .xr-toggle .cell.on {

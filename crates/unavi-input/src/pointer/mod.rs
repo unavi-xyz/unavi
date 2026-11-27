@@ -25,6 +25,7 @@ use crate::{
     },
     capture::Captured,
     config::InputConfig,
+    cursor_lock::CursorGrabState,
     source::mouse::Notches,
 };
 
@@ -169,25 +170,31 @@ pub fn locate_pointers(
 /// Turns the two bound buttons into pointer presses: trigger and grip.
 ///
 /// Bevy's own mouse pointer reaches nothing but the UI, so these are the
-/// only things that press on the world.
+/// only things that press on the world. While the desktop cursor is unlocked,
+/// presses and scroll on the screen pointer are held back so the click that
+/// locks the cursor does not also act on the world.
 pub fn emit_pointer_input(
     state: Res<ActionState>,
     pointers: Query<(&PointerAnchor, &PointerLocation)>,
     notches: Res<Notches>,
     captured: Res<Captured>,
+    grab: Res<State<CursorGrabState>>,
     mut input: MessageWriter<PointerInput>,
 ) {
+    let screen_locked = *grab.get() == CursorGrabState::Locked;
+
     for (anchor, location) in pointers {
         let Some(location) = location.location().cloned() else {
             continue;
         };
         let kind = anchor.0;
+        let allow_press = kind != PointerKind::Screen || screen_locked;
 
         for (action, button) in [
             (Action::Trigger(kind), PointerButton::Primary),
             (Action::Grip(kind), PointerButton::Secondary),
         ] {
-            if state.just_pressed(action) {
+            if allow_press && state.just_pressed(action) {
                 input.write(PointerInput::new(
                     kind.id(),
                     location.clone(),
@@ -207,7 +214,7 @@ pub fn emit_pointer_input(
         // straight off the frame rather than out of an action. Its travel is
         // already in notches, so it is announced as lines rather than passing
         // on whatever unit the platform sent.
-        if kind == PointerKind::Screen && !captured.0 && notches.0 != Vec2::ZERO {
+        if kind == PointerKind::Screen && screen_locked && !captured.0 && notches.0 != Vec2::ZERO {
             input.write(PointerInput::new(
                 kind.id(),
                 location,
@@ -226,6 +233,7 @@ pub fn emit_pointer_input(
 /// anything needing the *missed* press has one place to read it.
 pub fn relay_presses(
     state: Res<ActionState>,
+    grab: Res<State<CursorGrabState>>,
     pointers: Query<(
         Entity,
         &PointerAnchor,
@@ -238,13 +246,16 @@ pub fn relay_presses(
     mut gripped: MessageWriter<GripPressed>,
     mut let_go: MessageWriter<GripReleased>,
 ) {
+    let screen_locked = *grab.get() == CursorGrabState::Locked;
+
     for (entity, anchor, reach, transform, interaction) in pointers {
         let kind = anchor.0;
+        let allow_press = kind != PointerKind::Screen || screen_locked;
         let trigger = Action::Trigger(kind);
         let grip = Action::Grip(kind);
         if ![trigger, grip]
             .into_iter()
-            .any(|action| state.just_pressed(action) || state.just_released(action))
+            .any(|action| (allow_press && state.just_pressed(action)) || state.just_released(action))
         {
             continue;
         }
@@ -257,13 +268,13 @@ pub fn relay_presses(
             hit: nearest_hit(interaction),
         };
 
-        if state.just_pressed(trigger) {
+        if allow_press && state.just_pressed(trigger) {
             pressed.write(PointerPressed(aim));
         }
         if state.just_released(trigger) {
             released.write(PointerReleased(aim));
         }
-        if state.just_pressed(grip) {
+        if allow_press && state.just_pressed(grip) {
             gripped.write(GripPressed(aim));
         }
         if state.just_released(grip) {

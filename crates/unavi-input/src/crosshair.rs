@@ -6,6 +6,7 @@ use bevy::{
 
 use crate::{
     capture::Captured,
+    cursor_lock::CursorGrabState,
     pointer::{
         PointerAnchor,
         PointerKind,
@@ -14,15 +15,17 @@ use crate::{
 };
 
 /// The hover ring's footprint. Even, so it centres on the pixel grid.
-const RING_SIZE: f32 = 8.0;
+const RING_SIZE: f32 = 10.0;
 /// The resting dot, a touch smaller than the ring so the idle mark sits
 /// lighter. Even too, so it shares the ring's centre exactly.
 const DOT_SIZE: f32 = 6.0;
 /// The hollow ring's stroke. Whole pixels, so the circle stays even.
 const RING_WIDTH: f32 = 2.0;
+const OUTLINE_WIDTH: f32 = 1.0;
 
-const RESTING: Color = Color::srgba(1.0, 1.0, 1.0, 0.6);
-const OVER_GRABBABLE: Color = Color::srgba(1.0, 1.0, 1.0, 0.9);
+const RESTING: Color = Color::srgba(1.0, 1.0, 1.0, 0.9);
+const OVER_INTERACTIVE: Color = Color::srgba(1.0, 1.0, 1.0, 0.95);
+const OUTLINE: Color = Color::srgba(0.06, 0.06, 0.06, 0.65);
 
 #[derive(Component)]
 #[require(CrosshairMode)]
@@ -50,6 +53,11 @@ pub enum CrosshairMode {
 #[derive(Component)]
 pub struct Grabbable;
 
+/// Marks an entity that responds to pointer input, so the screen pointer's
+/// hit ring shows over it even when it is not physically grabbable.
+#[derive(Component)]
+pub struct Interactive;
+
 /// Fixed at the centre of the screen: the screen pointer always aims there,
 /// so the mark needs no world position to be read correctly.
 pub(crate) fn spawn_crosshair(mut commands: Commands) {
@@ -71,8 +79,8 @@ pub(crate) fn spawn_crosshair(mut commands: Commands) {
             Visibility::Hidden,
         ))
         .with_children(|screen| {
-            // The hover ring: hollowed out, shown when something is worth
-            // taking hold of.
+            // The hover ring: hollowed out with a dark outer outline so it
+            // stays legible over sunlit skies and frosted glass.
             screen.spawn((
                 CrosshairRing,
                 Node {
@@ -83,39 +91,44 @@ pub(crate) fn spawn_crosshair(mut commands: Commands) {
                     border_radius: BorderRadius::MAX,
                     ..default()
                 },
-                BorderColor::all(OVER_GRABBABLE),
+                BorderColor::all(OVER_INTERACTIVE),
+                Outline::new(Val::Px(OUTLINE_WIDTH), Val::ZERO, OUTLINE),
                 Pickable::IGNORE,
                 Visibility::Hidden,
             ));
-            // The resting dot: hidden while the ring shows, so the mark
-            // reads as one hollow circle rather than a dot inside a ring.
+            // The resting dot: dark-outlined and hidden while the ring shows,
+            // so the mark reads as one hollow circle rather than a dot inside
+            // a ring.
             screen.spawn((
                 CrosshairDot,
                 Node {
                     position_type: PositionType::Absolute,
                     width: Val::Px(DOT_SIZE),
                     height: Val::Px(DOT_SIZE),
+                    border: UiRect::all(Val::Px(OUTLINE_WIDTH)),
                     border_radius: BorderRadius::MAX,
                     ..default()
                 },
                 BackgroundColor(RESTING),
+                BorderColor::all(OUTLINE),
                 Pickable::IGNORE,
             ));
         });
 }
 
-/// Shows the mark whenever there is a screen pointer to mark, which is every
-/// frame on desktop and none in VR; hidden while an overlay holds the input,
-/// since a mark aiming at what is behind it aims at nothing.
+/// Shows the mark while the desktop cursor is locked and no overlay holds
+/// input; hidden while unlocked or in VR.
 pub(crate) fn show_crosshair(
     pointers: Query<&PointerAnchor>,
     captured: Res<Captured>,
+    grab: Res<State<CursorGrabState>>,
     mut crosshair: Query<&mut Visibility, With<Crosshair>>,
 ) {
     let Ok(mut visibility) = crosshair.single_mut() else {
         return;
     };
     let on_screen = !captured.0
+        && *grab.get() == CursorGrabState::Locked
         && pointers
             .iter()
             .any(|anchor| anchor.0 == PointerKind::Screen);
@@ -162,25 +175,25 @@ pub(crate) fn apply_crosshair_mode(
     }
 }
 
-/// Reads the screen pointer's hit against [`Grabbable`], so a dropped frame
-/// at most delays the ring by one tick rather than skipping or doubling it
-/// the way running this in `FixedUpdate` would.
+/// Reads the screen pointer's hit against [`Grabbable`] and [`Interactive`],
+/// so a dropped frame at most delays the ring by one tick rather than
+/// skipping or doubling it the way running this in `FixedUpdate` would.
 pub(crate) fn set_crosshair_mode(
     mut crosshair: Query<&mut CrosshairMode>,
     pointers: Query<(&PointerAnchor, &PointerInteraction)>,
-    grabbable: Query<(), With<Grabbable>>,
+    interactive: Query<(), Or<(With<Grabbable>, With<Interactive>)>>,
 ) {
     let Ok(mut mode) = crosshair.single_mut() else {
         return;
     };
 
-    let over_grabbable = pointers
+    let over_interactive = pointers
         .iter()
         .find(|(anchor, _)| anchor.0 == PointerKind::Screen)
         .and_then(|(_, interaction)| nearest_hit(interaction))
-        .is_some_and(|hit| grabbable.contains(hit.entity));
+        .is_some_and(|hit| interactive.contains(hit.entity));
 
-    *mode = if over_grabbable {
+    *mode = if over_interactive {
         CrosshairMode::Active
     } else {
         CrosshairMode::Inactive

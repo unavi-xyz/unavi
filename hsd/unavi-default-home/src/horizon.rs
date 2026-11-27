@@ -1,5 +1,6 @@
-//! The ground's shading: its colour, fading to nothing toward its edge so the
-//! sky shows through where the slab ends.
+//! The ground's shading: opaque matte colour that dissolves into the sky
+//! along its outer edge using a 4x4 Bayer dither so screen-space transmission
+//! still captures the floor beneath frosted panes.
 
 use wired_guest::math::Color;
 
@@ -7,6 +8,7 @@ use crate::wired::shading::graph::{
     BinaryOp,
     BlendMode,
     CullMode,
+    DitherOp,
     GraphValue,
     LitOutput,
     Node,
@@ -17,15 +19,15 @@ use crate::wired::shading::graph::{
     SurfaceOutput,
 };
 
-/// Metres from the slab's centre where the fade begins and where it is whole.
+/// Metres from the slab's centre where the dithered edge begins and ends.
 const FADE_START: f32 = 8.0;
-const FADE_END: f32 = 14.0;
+pub const FADE_END: f32 = 14.0;
 
 /// Public input 0 of [`graph`].
 const COLOR: u16 = 0;
 
-/// `color` lit as a matte surface, opaque inside [`FADE_START`] of the prim's
-/// origin and clear past [`FADE_END`].
+/// `color` lit as an opaque matte surface inside [`FADE_START`] of the prim's
+/// origin, dissolving via ordered Bayer dither out to [`FADE_END`].
 pub fn graph(color: Color, metallic: f32, roughness: f32) -> ShaderGraph {
     let nodes = vec![
         Node::WorldPosition,
@@ -40,6 +42,11 @@ pub fn graph(color: Color, metallic: f32, roughness: f32) -> ShaderGraph {
             x:    Port::Node(2),
         }),
         Node::OneMinus(Port::Node(3)),
+        Node::ScreenDots,
+        Node::Dither(DitherOp {
+            coord: Port::Node(5),
+            level: Port::Node(4),
+        }),
     ];
 
     ShaderGraph {
@@ -52,14 +59,14 @@ pub fn graph(color: Color, metallic: f32, roughness: f32) -> ShaderGraph {
                 metallic:              Some(Port::Const(GraphValue::Float(metallic))),
                 roughness:             Some(Port::Const(GraphValue::Float(roughness))),
                 normal:                None,
-                alpha:                 Some(Port::Node(4)),
-                alpha_clip_threshold:  None,
+                alpha:                 Some(Port::Node(6)),
+                alpha_clip_threshold:  Some(Port::Const(GraphValue::Float(0.5))),
                 specular_transmission: None,
                 diffuse_transmission:  None,
                 thickness:             None,
                 ior:                   None,
             }),
-            blend: BlendMode::Blend,
+            blend: BlendMode::Opaque,
             cull: CullMode::Back,
             cast_shadows: false,
         },

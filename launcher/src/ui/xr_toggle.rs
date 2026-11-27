@@ -19,12 +19,14 @@ pub fn XrToggle() -> Element {
 
     rsx! {
         div { class: "settings",
-            button { class: "xr-toggle", onclick: toggle,
+            button {
+                class: if xr_mode() { "xr-toggle on" } else { "xr-toggle" },
+                onclick: toggle,
                 div { class: "cells",
-                    span { class: if xr_mode() { "cell" } else { "cell on" } }
+                    span { class: if xr_mode() { "cell" } else { "cell off" } }
                     span { class: if xr_mode() { "cell on" } else { "cell" } }
                 }
-                "XR mode"
+                {if xr_mode() { "XR mode · on" } else { "XR mode · off" }}
             }
         }
     }

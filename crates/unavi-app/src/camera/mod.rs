@@ -8,7 +8,6 @@ use bevy::{
     },
     light::ShadowFilteringMethod,
     pbr::ScreenSpaceTransmission,
-    post_process::bloom::Bloom,
     prelude::*,
 };
 use unavi_portal::view::camera::PortalCamera;
@@ -59,7 +58,6 @@ pub fn apply_camera_effects(
 
     commands.entity(entity).insert((
         Hdr,
-        Bloom::OLD_SCHOOL,
         Exposure::SUNLIGHT,
         // Without it every graph that reads the scene behind it, frost
         // panes and mote glass, reads black.

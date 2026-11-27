@@ -34,6 +34,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .cells.chase .cell {
+    animation: none;
+  }
+}
+
 .status {
   margin: var(--space-5) 0;
   color: var(--muted);

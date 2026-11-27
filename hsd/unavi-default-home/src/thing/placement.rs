@@ -37,7 +37,7 @@ pub fn placement(id: (u64, u64, u64, u64)) -> Pose {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ground::GROUND_SIZE;
+    use crate::ground::GROUND_RADIUS;
 
     /// The gate's prim in the space asset.
     const GATE_AT: Vec3 = Vec3::new(0.0, 0.0, -10.0);
@@ -58,13 +58,10 @@ mod tests {
 
     #[test]
     fn a_thing_stands_on_the_slab_clear_of_spawn_and_the_gate() {
-        let edge = GROUND_SIZE / 2.0 - 2.0;
+        let edge = GROUND_RADIUS - 2.0;
         for id in ids() {
             let at = placement(id).position;
-            assert!(
-                at.x.abs() <= edge && at.z.abs() <= edge,
-                "{id:?} stands at {at}"
-            );
+            assert!(at.length() <= edge, "{id:?} stands at {at}");
             assert!(at.length() > SPAWN_RADIUS + 1.5, "{id:?} stands at {at}");
             assert!(at.distance(GATE_AT) > 6.0, "{id:?} stands at {at}");
         }

@@ -30,6 +30,7 @@ use unavi_input::{
         Action as InputAction,
         ActionState,
     },
+    crosshair::Interactive,
     pointer::{
         GripPressed,
         GripReleased,
@@ -174,17 +175,23 @@ pub fn bridge_enter(
     targets: PrimTargets,
     pointers: Query<(&PointerAnchor, &GlobalTransform)>,
     listeners: Res<InputListeners>,
+    mut commands: Commands,
 ) {
-    deliver(
+    let original = trigger.original_event_target();
+    if let Some((doc, prim)) = deliver(
         trigger.entity,
-        trigger.original_event_target(),
+        original,
         trigger.pointer.id,
         Action::Entered,
         &trigger.hit,
         &targets,
         &pointers,
         &listeners,
-    );
+    ) && trigger.pointer.id == PointerKind::Screen.id()
+        && listeners.is_heard(Target::Prim(doc, prim))
+    {
+        commands.entity(original).try_insert(Interactive);
+    }
 }
 
 pub fn bridge_leave(
@@ -192,17 +199,23 @@ pub fn bridge_leave(
     targets: PrimTargets,
     pointers: Query<(&PointerAnchor, &GlobalTransform)>,
     listeners: Res<InputListeners>,
+    mut commands: Commands,
 ) {
-    deliver(
+    let original = trigger.original_event_target();
+    if let Some((doc, prim)) = deliver(
         trigger.entity,
-        trigger.original_event_target(),
+        original,
         trigger.pointer.id,
         Action::Left,
         &trigger.hit,
         &targets,
         &pointers,
         &listeners,
-    );
+    ) && trigger.pointer.id == PointerKind::Screen.id()
+        && listeners.is_heard(Target::Prim(doc, prim))
+    {
+        commands.entity(original).try_remove::<Interactive>();
+    }
 }
 
 pub fn bridge_scroll(

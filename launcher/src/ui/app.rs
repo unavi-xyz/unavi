@@ -4,7 +4,6 @@ use super::{
     app_update::AppUpdate,
     home::Home,
     self_update::SelfUpdate,
-    settings::Settings,
 };
 
 const TOKEN_STYLES: &str = include_str!("../../assets/tokens.css");
@@ -25,9 +24,6 @@ pub enum Route {
     AppUpdate,
     #[route("/home")]
     Home,
-    // Kept for future use; no button in the UI currently links here.
-    #[route("/settings")]
-    Settings,
 }
 
 #[component]

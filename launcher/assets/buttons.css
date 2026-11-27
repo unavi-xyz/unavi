@@ -31,6 +31,19 @@
   transform: var(--press);
 }
 
+.home-button:focus-visible,
+.nav-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.button-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
 .home-button.running {
   cursor: default;
   background: var(--bg);

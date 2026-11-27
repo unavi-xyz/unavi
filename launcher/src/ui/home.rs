@@ -1,10 +1,17 @@
+use std::time::Duration;
+
 use dioxus::prelude::*;
 use tracing::error;
 
 use super::xr_toggle::XrToggle;
-use crate::update::app;
+use crate::{
+    process::ProcessState,
+    update::app,
+};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const HANDOFF_POLLS: usize = 10;
+const HANDOFF_POLL_INTERVAL: Duration = Duration::from_millis(150);
 
 #[component]
 pub fn Home() -> Element {
@@ -13,7 +20,7 @@ pub fn Home() -> Element {
 
     use_coroutine(move |_: UnboundedReceiver<()>| async move {
         loop {
-            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            tokio::time::sleep(Duration::from_millis(500)).await;
             let is_running = crate::APP_PROCESS.is_running();
             app_running.set(is_running);
         }
@@ -25,7 +32,21 @@ pub fn Home() -> Element {
             app_running.set(true);
 
             spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                for _ in 0..HANDOFF_POLLS {
+                    tokio::time::sleep(HANDOFF_POLL_INTERVAL).await;
+                    match crate::APP_PROCESS.poll() {
+                        ProcessState::Running => {}
+                        ProcessState::Exited(status) if !status.success() => {
+                            error!("App exited early with status: {status}");
+                            app_running.set(false);
+                            launch_error.set(Some(format!("app exited early ({status})")));
+                            return;
+                        }
+                        ProcessState::Exited(_) | ProcessState::None => {
+                            std::process::exit(0);
+                        }
+                    }
+                }
                 std::process::exit(0);
             });
         }
@@ -43,22 +64,10 @@ pub fn Home() -> Element {
                     handle_launch(e);
                 }
             },
-            {if app_running() { "Connected" } else { "Enter" }}
+            {if app_running() { "Launching..." } else { "Enter" }}
         }
 
         XrToggle {}
-
-        // Unreachable from the UI; no button currently links here.
-        /*
-        let nav = navigator();
-        button {
-            class: "nav-button",
-            onclick: move |_| {
-                nav.push(Route::Settings);
-            },
-            "Settings"
-        }
-        */
 
         div { class: "error-slot",
             if let Some(ref err) = *launch_error.read() {

@@ -1,6 +1,16 @@
-use std::process::Child;
+use std::process::{
+    Child,
+    ExitStatus,
+};
 
 use parking_lot::Mutex;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProcessState {
+    None,
+    Running,
+    Exited(ExitStatus),
+}
 
 pub struct ProcessTracker {
     child: Mutex<Option<Child>>,
@@ -18,20 +28,32 @@ impl ProcessTracker {
         *self.child.lock() = Some(child);
     }
 
+    /// Checks whether the stored child process is still running, returning its
+    /// exit status once if it has terminated.
+    #[must_use]
+    pub fn poll(&self) -> ProcessState {
+        let mut guard = self.child.lock();
+        let Some(child) = guard.as_mut() else {
+            return ProcessState::None;
+        };
+
+        match child.try_wait() {
+            Ok(None) => ProcessState::Running,
+            Ok(Some(status)) => {
+                *guard = None;
+                ProcessState::Exited(status)
+            }
+            Err(_) => {
+                *guard = None;
+                ProcessState::None
+            }
+        }
+    }
+
     /// Cleans up the stored child process if it has exited.
     #[must_use]
     pub fn is_running(&self) -> bool {
-        let mut guard = self.child.lock();
-
-        let running = guard
-            .as_mut()
-            .is_some_and(|child| matches!(child.try_wait(), Ok(None)));
-
-        if !running {
-            *guard = None;
-        }
-
-        running
+        matches!(self.poll(), ProcessState::Running)
     }
 
     pub fn kill(&self) -> anyhow::Result<()> {

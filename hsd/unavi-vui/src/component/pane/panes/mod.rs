@@ -131,6 +131,8 @@ struct Mounted {
     /// against.
     bob_offset: f32,
     drag:       Option<(PointerKind, Drag)>,
+    /// The pointer holding a non-drag control down until its trigger releases.
+    clicked:    Option<PointerKind>,
     /// The pointer whose grip last pressed the pane while it was hung, for a
     /// station to answer by pulling it out.
     pulled:     Option<PointerKind>,
@@ -183,6 +185,7 @@ impl Panes {
             bob: 0.0,
             bob_offset: 0.0,
             drag: None,
+            clicked: None,
             pulled: None,
         };
         let index = if let Some(index) = self.free.pop() {
@@ -277,6 +280,10 @@ impl Panes {
             mounted.shown = shown;
             if !shown {
                 mounted.end_drag();
+                mounted.clicked = None;
+                if mounted.pane.set_pressed(None) {
+                    mounted.runs = None;
+                }
             }
         }
         if !shown && self.focus == Some(id.0) {

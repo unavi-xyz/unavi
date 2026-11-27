@@ -14,35 +14,51 @@ use crate::update::{
 pub fn AppUpdate() -> Element {
     let nav = navigator();
     let mut update_status = use_signal(|| None::<UpdateStatus>);
+    let (retry_tx, retry_rx) = use_hook(async_channel::unbounded::<()>);
 
-    use_coroutine(move |_: UnboundedReceiver<()>| async move {
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    use_coroutine(move |_: UnboundedReceiver<()>| {
+        let retry_rx = retry_rx.clone();
+        async move {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
 
-        let (tx, rx) = async_channel::unbounded();
+            loop {
+                update_status.set(Some(UpdateStatus::Checking));
+                let (tx, rx) = async_channel::unbounded();
 
-        let handle = tokio::spawn(async move {
-            app::update_app_with_callback(move |s| {
-                let _ = tx.try_send(s);
-            })
-            .await
-        });
+                let handle = tokio::spawn(async move {
+                    app::update_app_with_callback(move |s| {
+                        let _ = tx.try_send(s);
+                    })
+                    .await
+                });
 
-        while let Ok(status) = rx.recv().await {
-            update_status.set(Some(status));
-        }
+                while let Ok(status) = rx.recv().await {
+                    update_status.set(Some(status));
+                }
 
-        match handle.await {
-            Ok(Ok(())) => {
-                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-                nav.push(Route::Home);
-            }
-            Ok(Err(e)) => {
-                error!("Error checking app updates: {e:?}");
-                update_status.set(Some(UpdateStatus::Error(format!("app update failed: {e}"))));
-            }
-            Err(e) => {
-                error!("Task error: {e:?}");
-                update_status.set(Some(UpdateStatus::Error(format!("app update failed: {e}"))));
+                match handle.await {
+                    Ok(Ok(())) => {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        nav.push(Route::Home);
+                        break;
+                    }
+                    Ok(Err(e)) => {
+                        error!("Error checking app updates: {e:?}");
+                        update_status.set(Some(UpdateStatus::Error(format!(
+                            "app update failed: {e}"
+                        ))));
+                    }
+                    Err(e) => {
+                        error!("Task error: {e:?}");
+                        update_status.set(Some(UpdateStatus::Error(format!(
+                            "app update failed: {e}"
+                        ))));
+                    }
+                }
+
+                if retry_rx.recv().await.is_err() {
+                    break;
+                }
             }
         }
     });
@@ -67,17 +83,33 @@ pub fn AppUpdate() -> Element {
         Some(UpdateStatus::Offline) => {
             return rsx! {
                 div { class: "status", "offline, skipping update" }
-            };
-        }
-        Some(UpdateStatus::Error(e)) => {
-            return rsx! {
-                div { class: "error", {e.as_str()} }
                 button {
                     class: "nav-button",
                     onclick: move |_| {
                         nav.push(Route::Home);
                     },
-                    "Continue Anyway"
+                    "Continue"
+                }
+            };
+        }
+        Some(UpdateStatus::Error(e)) => {
+            return rsx! {
+                div { class: "error", {e.as_str()} }
+                div { class: "button-stack",
+                    button {
+                        class: "nav-button",
+                        onclick: move |_| {
+                            let _ = retry_tx.try_send(());
+                        },
+                        "Retry"
+                    }
+                    button {
+                        class: "nav-button",
+                        onclick: move |_| {
+                            nav.push(Route::Home);
+                        },
+                        "Continue Anyway"
+                    }
                 }
             };
         }

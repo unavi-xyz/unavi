@@ -5,7 +5,10 @@ use bevy::{
         relationship::RelatedSpawnerCommands,
         spawn::Spawn,
     },
-    feathers::controls::ButtonVariant,
+    feathers::{
+        controls::ButtonVariant,
+        theme::ThemedText,
+    },
     prelude::*,
 };
 use iroh::EndpointId;
@@ -132,11 +135,11 @@ fn entry_button(l: &mut RelatedSpawnerCommands<ChildOf>, page: Page, label: Stri
             Spawn(widgets::swatch(color)),
             Spawn((
                 Text::new(label),
+                ThemedText,
                 TextFont {
                     font_size: FontSize::Px(12.0),
                     ..default()
                 },
-                TextColor(color),
             )),
         ),
     ));

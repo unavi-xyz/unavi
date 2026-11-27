@@ -23,12 +23,10 @@ pub enum CursorGrabState {
     Locked,
 }
 
-/// Locks the cursor on the screen pointer's trigger (so a click both picks
-/// and locks, as a desktop FPS does) and frees it on [`Action::Release`],
-/// rather than the raw `MouseButton::Left`/`KeyCode::Escape` this used to
-/// read directly: routing through [`ActionState`] means a locked cursor
-/// honours capture silencing the same way everything else bound to an
-/// action does.
+/// Locks the cursor on the screen pointer's trigger and frees it on
+/// [`Action::Release`], routing through [`ActionState`] so capture silencing
+/// applies uniformly. Pointer presses on the screen pointer are suppressed
+/// while unlocked so the locking click does not fire a world action.
 pub(crate) fn cursor_grab(
     action: Res<ActionState>,
     captured: Res<Captured>,

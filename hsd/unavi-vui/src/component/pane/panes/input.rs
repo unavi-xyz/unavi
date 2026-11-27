@@ -146,12 +146,18 @@ impl Mounted {
                         pressed |= self.press(local, event.pointer);
                     }
                 }
-                Action::Released(Button::Trigger)
+                Action::Released(Button::Trigger) => {
                     if self
                         .drag
-                        .is_some_and(|(pointer, _)| pointer == event.pointer) =>
-                {
-                    self.end_drag();
+                        .is_some_and(|(pointer, _)| pointer == event.pointer)
+                    {
+                        self.end_drag();
+                    } else if self.clicked == Some(event.pointer) {
+                        self.clicked = None;
+                        if self.pane.set_pressed(None) {
+                            self.runs = None;
+                        }
+                    }
                 }
                 Action::Scroll(by) => {
                     let local = event.hit.and_then(|hit| self.local(hit.position, em));
@@ -235,10 +241,14 @@ impl Mounted {
             // One drag at a time: a second pointer taking a control ends the
             // first one's, reporting it kept.
             self.end_drag();
+            self.clicked = None;
             self.drag = Some((pointer, drag));
             if let Some(id) = hit.id {
                 self.pane.set_pressed(Some(id));
             }
+        } else if let Some(id) = hit.id {
+            self.clicked = Some(pointer);
+            self.pane.set_pressed(Some(id));
         }
         true
     }

@@ -28,10 +28,6 @@ use crate::{
         visor::Visor,
     },
     notice::Notice,
-    page::{
-        Page,
-        Rest,
-    },
     root::Root,
     shortcuts::{
         Shortcut,
@@ -71,10 +67,8 @@ use crate::{
 mod artifact;
 mod body;
 mod branch;
-mod clock;
 mod glyph;
 mod notice;
-mod page;
 mod palette;
 mod root;
 mod shortcuts;
@@ -94,8 +88,6 @@ struct Script {
     body:      Body,
     /// The space last tick, so a respawn, travel or home can close the halo.
     space:     Residence,
-    /// What the root's page says while no key is attended.
-    page:      Page,
     /// The body of whatever is in hand, and the physgun's muzzle.
     artifact:  Artifact,
     /// The menu button, and the buttons halo forwards to the tool in hand.
@@ -113,14 +105,6 @@ struct Script {
 }
 
 impl Script {
-    /// Keeps the root's page current: the time, and where you are. Written
-    /// while the halo is down too, so it is already right the moment it is
-    /// summoned.
-    fn show_page(&mut self) {
-        let rest = Rest::of(clock::time(), &self.nav.presence());
-        self.page.show(&self.root.orbit, rest);
-    }
-
     fn apply(&self, command: Option<Command>) -> anyhow::Result<()> {
         match command {
             // Whatever is in hand stays in hand: a tool is put away by
@@ -298,7 +282,6 @@ impl ScriptBehavior for Script {
             summon:    Summon::default(),
             body:      Body::default(),
             space:     Residence::default(),
-            page:      Page::default(),
             artifact:  Artifact::new()?,
             input:     device::listen()?,
             aim:       PointerKind::Screen,
@@ -325,7 +308,6 @@ impl ScriptBehavior for Script {
         self.hand.fixed_update(&self.root.tools);
         self.nav.fixed_update(&self.root.nav);
         self.visor.fixed_update(&self.root.visor);
-        self.show_page();
 
         // A respawn, a travel or home changes the space; a menu opened in the
         // one the user left no longer belongs to them.

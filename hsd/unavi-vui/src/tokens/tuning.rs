@@ -171,23 +171,23 @@ pub struct Tuning {
 
 impl Tuning {
     pub const DEFAULT: Self = Self {
-        orbit_radius: 0.155,
-        mote_radius:  0.032,
+        orbit_radius: 0.125,
+        mote_radius:  0.025,
         centre_frac:  0.34,
         reach_frac:   1.9,
-        field_lift:   0.09,
+        field_lift:   0.075,
         stick:        0.18,
         grid_stick:   0.18,
         grid_pitch:   0.11,
         grid_columns: 3,
         grid_rows:    3,
-        tab_gap:      0.12,
+        tab_gap:      0.095,
         tab_hit:      0.035,
 
         attend_scale:  1.18,
         seize_scale:   1.30,
-        placard_delay: 0.25,
-        placard_gap:   0.018,
+        placard_delay: 0.12,
+        placard_gap:   0.012,
         placard_lift:  0.012,
         placard_em:    em(style::MRAD_BODY, PLACARD_READING),
         tether_width:  0.004,
@@ -197,7 +197,7 @@ impl Tuning {
         notice_duration: 3.0,
 
         label_size: em(style::MRAD_SMALL, READING),
-        label_gap:  0.007,
+        label_gap:  0.005,
         label_lift: 0.004,
 
         cast_duration: 0.9,
@@ -216,10 +216,10 @@ impl Tuning {
         icon_fill:     0.62,
         flip_duration: 0.3,
 
-        readout_radius: 0.0512,
+        readout_radius: 0.040,
 
-        lean_dist:  0.022,
-        lean_range: 0.35,
+        lean_dist:  0.018,
+        lean_range: 0.25,
         lean_speed: 12.0,
 
         seize_threshold: 0.04,
@@ -240,7 +240,7 @@ impl Tuning {
         pane_lift:    0.0015,
         pane_reading: PANE_READING,
 
-        station_reach: PANE_READING,
+        station_reach: 1.15,
         station_drop:  0.6,
     };
 }

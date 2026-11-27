@@ -317,6 +317,8 @@ impl Vui {
                 .update(&self.doc, &gaze, anchor, delta, self.now)?;
             self.report(index, events);
         }
+        self.stations
+            .sync_docked(&mut self.panes, &gaze.eye, &self.tuning, screen());
         self.panes
             .update(&self.doc, &gaze.eye, &self.palette, &self.tuning, delta)?;
         Ok(())

@@ -31,6 +31,10 @@ pub struct Arc {
     line:   f32,
 }
 
+/// Spacing multiplier between neighbouring panes on the arc so their glass
+/// borders and shadows never touch or overlap.
+const GAP_SCALE: f32 = 1.14;
+
 impl Arc {
     #[must_use]
     pub fn of(tuning: &Tuning) -> Self {
@@ -38,8 +42,8 @@ impl Arc {
             reach:  tuning.station_reach,
             low:    tuning.land_low,
             high:   tuning.land_high,
-            column: COLUMN * tuning.pane_em,
-            line:   LINE * tuning.pane_em,
+            column: COLUMN * tuning.pane_em * GAP_SCALE,
+            line:   LINE * tuning.pane_em * GAP_SCALE,
         }
     }
 

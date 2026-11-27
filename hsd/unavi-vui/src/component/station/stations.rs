@@ -87,6 +87,20 @@ impl Stations {
         }
     }
 
+    /// Re-anchors docked stations at render rate so they follow the camera
+    /// smoothly.
+    pub fn sync_docked(
+        &mut self,
+        panes: &mut Panes,
+        eye: &Transform,
+        tuning: &Tuning,
+        screen: Option<Screen>,
+    ) {
+        for station in self.slots.iter_mut().flatten() {
+            station.sync_docked(panes, eye, tuning, screen);
+        }
+    }
+
     /// Reads what happened to each station's panes and lays them out again.
     pub fn step(
         &mut self,

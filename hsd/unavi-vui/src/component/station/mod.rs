@@ -137,6 +137,32 @@ impl<T: Copy + PartialEq> Station<T> {
         self.afloat.iter().any(|afloat| afloat.id == *id)
     }
 
+    /// Re-anchors docked panes at render rate so they follow the camera
+    /// smoothly without fixed-tick jitter.
+    pub fn sync_docked<S: Stage<T>>(
+        &mut self,
+        stage: &mut S,
+        eye: &Transform,
+        tuning: &Tuning,
+        screen: Option<Screen>,
+    ) {
+        if !self.shown || !self.docked {
+            return;
+        }
+        let Some(screen) = screen else {
+            return;
+        };
+        let origin = *self.planted.get_or_insert_with(|| plant(eye));
+        let places = self.places(stage, eye, &origin, tuning, Some(screen));
+        self.poses.clear();
+        for place in &places {
+            if let Some(shown) = place.shown {
+                stage.hang(shown, place.pose);
+                self.poses.push((shown, place.pose));
+            }
+        }
+    }
+
     /// Reads what happened to the panes since the last tick and lays them
     /// out again. Call from `fixed_update`, where state belongs.
     pub fn step<S: Stage<T>>(

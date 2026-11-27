@@ -74,9 +74,9 @@ struct Workbench {
 
 impl Workbench {
     fn new() -> anyhow::Result<Self> {
-        let hierarchy = Pane::new(24, Some(16))?;
-        let properties = Pane::new(40, Some(16))?;
-        let layers = Pane::new(40, Some(6))?;
+        let hierarchy = Pane::new(24, Some(12))?;
+        let properties = Pane::new(40, Some(12))?;
+        let layers = Pane::new(40, Some(4))?;
         // Root split: [top (hierarchy | properties)] over [bottom (layers)].
         let tiles = [
             Tile::Split(Split {
@@ -131,8 +131,7 @@ impl Workbench {
         }
     }
 
-    fn show(&mut self, desktop: bool) {
-        self.set_docked(desktop);
+    fn show(&self) {
         if !self.station.shown()
             && let Err(err) = self.station.summon()
         {
@@ -211,8 +210,7 @@ impl Script {
             inspection.set_folds(previous.folds());
             previous.finish();
         }
-        let desktop = self.hand == Some(PointerKind::Screen);
-        self.workbench.show(desktop);
+        self.workbench.show();
         self.workbench.fill(&mut inspection);
         self.inspection = Some(inspection);
     }

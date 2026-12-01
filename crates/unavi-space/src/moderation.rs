@@ -4,8 +4,12 @@ use bevy::prelude::*;
 use iroh::EndpointId;
 use unavi_policy::{
     ledger::PeerKey,
-    trust::Trust,
+    trust::{
+        Trust,
+        UnassignableTrust,
+    },
 };
+use xdid::core::did::Did;
 
 use crate::{
     authority::SpaceView,
@@ -36,6 +40,49 @@ pub fn unblock(view: &SpaceView, peer: EndpointId) -> Result<(), NoIdentity> {
 /// consume.
 pub fn trust_peer(view: &SpaceView, peer: EndpointId) -> Result<(), NoIdentity> {
     set_trust(view, peer, Some(Trust::Trusted))
+}
+
+/// Mutes or unmutes `did` durably in the trust table.
+pub fn set_muted_did(view: &SpaceView, did: &Did, muted: bool) {
+    if muted {
+        view.trust().mute_did(did.clone());
+    } else {
+        view.trust().unmute_did(did);
+    }
+    if let Err(err) = view.trust().save() {
+        warn!(?err, "failed to persist the trust table");
+    }
+}
+
+/// Sets `did`'s trust level directly, updates its policy quota, persists the
+/// trust table, and disconnects any active link if `trust == Trust::Blocked`.
+pub fn set_trust_did(
+    view: &SpaceView,
+    link: Option<&PeerLink>,
+    did: &Did,
+    trust: Trust,
+) -> Result<(), UnassignableTrust> {
+    if trust == view.trust().default_trust() {
+        view.trust().clear(did);
+    } else {
+        view.trust().set(did.clone(), trust)?;
+    }
+    let limits = view.rules().limits(view.trust_of_did(did));
+    view.policy()
+        .retrust_peer(&PeerKey::Did(did.clone()), limits);
+
+    if let Err(err) = view.trust().save() {
+        warn!(?err, "failed to persist the trust table");
+    }
+
+    if trust == Trust::Blocked
+        && let Some(link) = link
+    {
+        for peer in view.identity().bindings.peers_of(did) {
+            link.disconnect(peer);
+        }
+    }
+    Ok(())
 }
 
 /// Records `trust` for `peer`, or clears it when `trust` is `None`.

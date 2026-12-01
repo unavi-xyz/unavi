@@ -140,4 +140,56 @@ impl Runtime {
             .map(|trust| rung_name(trust).into())
             .map_err(convert::raise)
     }
+
+    #[wasm_bindgen(js_name = "perceptionIsMuted")]
+    pub fn perception_is_muted(&self, user: &str) -> Result<bool, JsValue> {
+        perception::is_muted(&self.host.borrow(), user).map_err(convert::raise)
+    }
+
+    #[wasm_bindgen(js_name = "perceptionSetMuted")]
+    pub fn perception_set_muted(&self, user: &str, muted: bool) -> Result<(), JsValue> {
+        perception::set_muted(&self.host.borrow(), user, muted).map_err(convert::raise)
+    }
+
+    #[wasm_bindgen(js_name = "perceptionSetTrust")]
+    pub fn perception_set_trust(&self, user: String, rung: String) -> js_sys::Promise {
+        let host = Rc::clone(&self.host);
+        let trust = match rung.as_str() {
+            "blocked" => Trust::Blocked,
+            "anonymous" => Trust::Anonymous,
+            "guest" => Trust::Guest,
+            "trusted" => Trust::Trusted,
+            "myself" => Trust::Myself,
+            _ => {
+                return js_sys::Promise::reject(&convert::raise(
+                    crate::error::ScriptError::invalid("unknown trust rung"),
+                ));
+            }
+        };
+        future_to_promise(async move {
+            let host = host.borrow();
+            perception::set_trust(&host, &user, trust)
+                .await
+                .map(|()| JsValue::UNDEFINED)
+                .map_err(convert::raise)
+        })
+    }
+
+    #[wasm_bindgen(js_name = "perceptionKnownPeers")]
+    pub fn perception_known_peers(&self) -> Result<Vec<JsValue>, JsValue> {
+        perception::known_peers(&self.host.borrow())
+            .map(|peers| {
+                peers
+                    .into_iter()
+                    .map(|p| {
+                        record(&[
+                            ("user", p.user.to_string().into()),
+                            ("rung", rung_name(p.rung).into()),
+                            ("muted", p.muted.into()),
+                        ])
+                    })
+                    .collect()
+            })
+            .map_err(convert::raise)
+    }
 }

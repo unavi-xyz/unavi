@@ -17,7 +17,11 @@ use unavi_policy::{
     trust::Trust,
 };
 use unavi_portal::portal::PortalState;
-use unavi_space::profiles::Profile;
+use unavi_space::{
+    link::PeerLink,
+    moderation,
+    profiles::Profile,
+};
 use xdid::core::did::Did;
 
 use crate::{
@@ -166,4 +170,53 @@ pub fn rung(host: &ScriptHost, user: &str) -> Result<Trust, ScriptError> {
     host.require(HostApi::Perception)?;
     let did = Did::from_str(user).map_err(|_| ScriptError::invalid("not a DID"))?;
     Ok(host.view.trust_of_did(&did))
+}
+
+/// Stored moderation record for a known peer DID.
+#[derive(Clone, Debug)]
+pub struct PeerRecord {
+    pub user:  Did,
+    pub rung:  Trust,
+    pub muted: bool,
+}
+
+/// Whether `user` is locally muted.
+pub fn is_muted(host: &ScriptHost, user: &str) -> Result<bool, ScriptError> {
+    host.require(HostApi::Perception)?;
+    let did = Did::from_str(user).map_err(|_| ScriptError::invalid("not a DID"))?;
+    Ok(host.view.trust().is_did_muted(&did))
+}
+
+/// Mutes or unmutes `user` locally.
+pub fn set_muted(host: &ScriptHost, user: &str, muted: bool) -> Result<(), ScriptError> {
+    host.require(HostApi::Perception)?;
+    let did = Did::from_str(user).map_err(|_| ScriptError::invalid("not a DID"))?;
+    moderation::set_muted_did(&host.view, &did, muted);
+    Ok(())
+}
+
+/// Sets the local trust level for `user`, disconnecting active links when
+/// blocked.
+pub async fn set_trust(host: &ScriptHost, user: &str, trust: Trust) -> Result<(), ScriptError> {
+    host.require(HostApi::Perception)?;
+    let did = Did::from_str(user).map_err(|_| ScriptError::invalid("not a DID"))?;
+    let view = host.view.clone();
+    host.world_call(move |world| {
+        let link = world.get_resource::<PeerLink>();
+        moderation::set_trust_did(&view, link, &did, trust)
+    })
+    .await?
+    .map_err(|err| ScriptError::invalid(err.to_string()))
+}
+
+/// All peer DIDs with explicit trust overrides or mute flags.
+pub fn known_peers(host: &ScriptHost) -> Result<Vec<PeerRecord>, ScriptError> {
+    host.require(HostApi::Perception)?;
+    Ok(host
+        .view
+        .trust()
+        .known_dids()
+        .into_iter()
+        .map(|(user, rung, muted)| PeerRecord { user, rung, muted })
+        .collect())
 }

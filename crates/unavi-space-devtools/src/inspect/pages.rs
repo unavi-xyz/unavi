@@ -58,11 +58,13 @@ fn header(b: &mut RelatedSpawnerCommands<ChildOf>, model: &PageModel, can_back: 
                     None => r.spawn(widgets::dim_text("(no proven did)")),
                 };
                 r.spawn(widgets::value_text(format!("{:?}", m.trust)));
-                if !m.is_self && m.did.is_some() {
-                    for trust in [Trust::Trusted, Trust::Blocked] {
-                        let (label, button) = TrustButton::new(m.id, trust, m.trust);
+                if !m.is_self {
+                    if m.did.is_some() {
+                        let (label, button) = TrustButton::new(m.id, Trust::Trusted, m.trust);
                         widgets::small_button(r, label, button);
                     }
+                    let (label, button) = TrustButton::new(m.id, Trust::Blocked, m.trust);
+                    widgets::small_button(r, label, button);
                 }
             }
             PageModel::Space(m) => {

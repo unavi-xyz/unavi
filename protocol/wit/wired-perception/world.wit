@@ -86,4 +86,25 @@ interface perception {
   /// Returns the local trust level for `user`. Fails with `invalid-argument` if
   /// `user` is not a valid DID.
   rung: func(user: did) -> result<trust-rung, error>;
+
+  /// Stored trust and mute status for a peer DID.
+  record peer-record {
+    user:  did,
+    rung:  trust-rung,
+    muted: bool,
+  }
+
+  /// Returns whether `user` is locally muted.
+  is-muted: func(user: did) -> result<bool, error>;
+
+  /// Mutes or unmutes `user` locally and persists the change.
+  set-muted: func(user: did, muted: bool) -> result<_, error>;
+
+  /// Sets the local trust level for `user` (`blocked`, `anonymous`, `guest`,
+  /// or `trusted`), persists the table, and disconnects `user` when blocked.
+  set-trust: func(user: did, rung: trust-rung) -> result<_, error>;
+
+  /// Returns every peer DID with an explicit trust override or mute flag, so
+  /// in-world moderation UIs can unblock or unmute peers even after they leave.
+  known-peers: func() -> result<list<peer-record>, error>;
 }

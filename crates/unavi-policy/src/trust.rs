@@ -63,6 +63,8 @@ struct Inner {
     overrides:       RwLock<HashMap<Did, Trust>>,
     default_trust:   RwLock<Trust>,
     blocked_devices: RwLock<HashSet<EndpointId>>,
+    muted_dids:      RwLock<HashSet<Did>>,
+    muted_devices:   RwLock<HashSet<EndpointId>>,
     storage:         DeviceStorage,
     /// Bumped on every change, so a reader can tell cheaply that none came.
     generation:      AtomicU64,
@@ -74,6 +76,8 @@ struct Stored {
     peers:         HashMap<String, Trust>,
     #[serde(default = "default_trust")]
     default_trust: Trust,
+    #[serde(default)]
+    muted:         HashSet<String>,
 }
 
 const fn default_trust() -> Trust {
@@ -83,14 +87,21 @@ const fn default_trust() -> Trust {
 impl TrustTable {
     #[must_use]
     pub fn new(storage: DeviceStorage) -> Self {
-        Self::with(HashMap::new(), default_trust(), storage)
+        Self::with(HashMap::new(), HashSet::new(), default_trust(), storage)
     }
 
-    fn with(overrides: HashMap<Did, Trust>, default: Trust, storage: DeviceStorage) -> Self {
+    fn with(
+        overrides: HashMap<Did, Trust>,
+        muted_dids: HashSet<Did>,
+        default: Trust,
+        storage: DeviceStorage,
+    ) -> Self {
         Self(Arc::new(Inner {
             overrides: RwLock::new(overrides),
             default_trust: RwLock::new(default),
             blocked_devices: RwLock::default(),
+            muted_dids: RwLock::new(muted_dids),
+            muted_devices: RwLock::default(),
             storage,
             generation: AtomicU64::new(0),
         }))
@@ -122,13 +133,23 @@ impl TrustTable {
             }
         }
 
+        let mut muted_dids = HashSet::new();
+        for did in stored.muted {
+            match did.parse::<Did>() {
+                Ok(did) => {
+                    muted_dids.insert(did);
+                }
+                Err(err) => tracing::warn!(?err, %did, "dropping unparseable muted entry"),
+            }
+        }
+
         let default = if stored.default_trust == Trust::Myself {
             default_trust()
         } else {
             stored.default_trust
         };
 
-        Ok(Self::with(overrides, default, storage))
+        Ok(Self::with(overrides, muted_dids, default, storage))
     }
 
     /// How far `peer` is trusted: blocked if its endpoint is, its DID's level
@@ -209,7 +230,69 @@ impl TrustTable {
         self.0.blocked_devices.read().contains(&peer)
     }
 
-    /// Persists the DID levels and the default. Endpoint blocks are not saved.
+    pub fn mute_did(&self, did: Did) {
+        self.0.muted_dids.write().insert(did);
+        self.changed();
+    }
+
+    pub fn unmute_did(&self, did: &Did) {
+        self.0.muted_dids.write().remove(did);
+        self.changed();
+    }
+
+    #[must_use]
+    pub fn is_did_muted(&self, did: &Did) -> bool {
+        self.0.muted_dids.read().contains(did)
+    }
+
+    pub fn mute_endpoint(&self, peer: EndpointId) {
+        self.0.muted_devices.write().insert(peer);
+        self.changed();
+    }
+
+    pub fn unmute_endpoint(&self, peer: EndpointId) {
+        self.0.muted_devices.write().remove(&peer);
+        self.changed();
+    }
+
+    #[must_use]
+    pub fn is_peer_muted(&self, peer: EndpointId, bindings: &Bindings) -> bool {
+        if self.0.muted_devices.read().contains(&peer) {
+            return true;
+        }
+        bindings
+            .did_of(peer)
+            .is_some_and(|did| self.is_did_muted(&did))
+    }
+
+    /// Every DID with an explicit trust override or mute flag, so in-world
+    /// moderation UIs can inspect and unblock/unmute peers even when offline.
+    #[must_use]
+    pub fn known_dids(&self) -> Vec<(Did, Trust, bool)> {
+        let overrides = self.0.overrides.read();
+        let muted = self.0.muted_dids.read();
+        let default = self.default_trust();
+
+        let mut all: HashSet<Did> = overrides.keys().cloned().collect();
+        all.extend(muted.iter().cloned());
+
+        let mut out: Vec<_> = all
+            .into_iter()
+            .map(|did| {
+                let trust = overrides.get(&did).copied().unwrap_or(default);
+                let is_muted = muted.contains(&did);
+                (did, trust, is_muted)
+            })
+            .collect();
+        drop(muted);
+        drop(overrides);
+
+        out.sort_by_key(|a| a.0.to_string());
+        out
+    }
+
+    /// Persists the DID levels, mutes, and the default. Endpoint entries are
+    /// not saved.
     pub fn save(&self) -> anyhow::Result<()> {
         let stored = Stored {
             peers:         self
@@ -220,6 +303,13 @@ impl TrustTable {
                 .map(|(did, trust)| (did.to_string(), *trust))
                 .collect(),
             default_trust: self.default_trust(),
+            muted:         self
+                .0
+                .muted_dids
+                .read()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
         };
 
         let text =

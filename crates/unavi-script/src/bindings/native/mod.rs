@@ -58,6 +58,7 @@ pub mod generated {
             "wired:portal/portals.close": async | trappable,
             "wired:portal/portals.travel": async | trappable,
             "wired:perception/perception.meta": async | trappable,
+            "wired:perception/perception.set-trust": async | trappable,
             "unavi:host/node-storage.get": async | trappable,
             "unavi:host/node-storage.list-entries": async | trappable,
             default: trappable,

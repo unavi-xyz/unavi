@@ -23,19 +23,6 @@ const fn scale(color: Color, f: f32) -> Color {
     }
 }
 
-/// Opaque physical cube material with a faint self-glow.
-pub const fn cube(color: Color) -> Material {
-    Material {
-        alpha_cutoff: None,
-        alpha_mode:   None,
-        base_color:   Some(color),
-        double_sided: None,
-        emissive:     Some(scale(color, 0.15)),
-        metallic:     Some(0.2),
-        roughness:    Some(0.6),
-    }
-}
-
 /// Translucent preview material shown above the artifact.
 pub const fn preview(color: Color) -> Material {
     Material {

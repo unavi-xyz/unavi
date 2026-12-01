@@ -1,4 +1,5 @@
-//! A tool that puts a cube down on whatever it points at.
+//! A box-shaping and prop-spawning tool with automatic colliders and one-step
+//! surface presets.
 
 use std::cell::Cell;
 
@@ -8,7 +9,9 @@ use wired_guest::{
 };
 
 use crate::{
+    material::Preset,
     preview::Preview,
+    spawn::BoxDrag,
     unavi::tool::api::{
         Tool,
         ToolButton,
@@ -18,6 +21,7 @@ use crate::{
 };
 
 mod glyph;
+mod material;
 mod palette;
 mod preview;
 mod spawn;
@@ -30,25 +34,42 @@ struct Script {
     tool:      Tool,
     preview:   Preview,
     active:    Cell<bool>,
-    /// The pointer it aims with while in hand.
     hand:      Cell<PointerKind>,
     color:     Cell<Color>,
+    preset:    Cell<Preset>,
+    modifier:  Cell<bool>,
+    drag:      Option<BoxDrag>,
     art_t:     Cell<f32>,
     templates: spawn::Templates,
+}
+
+impl Script {
+    fn aim(&self) -> Option<wired_guest::math::Transform> {
+        pointer_pose(self.hand.get()).or_else(camera_pose)
+    }
+
+    fn cycle_preset(&self, delta: isize) {
+        let next = self.preset.get().step(delta);
+        self.preset.set(next);
+        spawn::notify(&format!("Surface: {}", next.name()));
+    }
 }
 
 impl ScriptBehavior for Script {
     fn init() -> anyhow::Result<Self> {
         Ok(Self {
             tool:      Tool::new(
-                "Spawner",
-                "Puts a cube down on whatever you point at.",
+                "Builder",
+                "Click to drop a cube, drag corners to shape a static box, scroll or RMB for surface.",
                 Some(&glyph::mark()),
             )?,
             preview:   Preview::new(ARTIFACT_OFFSET)?,
             active:    Cell::new(false),
             hand:      Cell::new(PointerKind::Screen),
             color:     Cell::new(palette::DEFAULT),
+            preset:    Cell::new(Preset::Stone),
+            modifier:  Cell::new(false),
+            drag:      None,
             art_t:     Cell::new(0.0),
             templates: spawn::Templates::default(),
         })
@@ -61,18 +82,51 @@ impl ScriptBehavior for Script {
                     self.active.set(true);
                     self.hand.set(hand);
                 }
-                ToolEvent::Deactivate => self.active.set(false),
+                ToolEvent::Deactivate => {
+                    self.active.set(false);
+                    if let Some(mut drag) = self.drag.take() {
+                        drag.clear_ghost();
+                    }
+                }
                 ToolEvent::SetState(state) => self.color.set(state.color),
+                ToolEvent::Pressed(ToolButton::Modifier) => self.modifier.set(true),
+                ToolEvent::Released(ToolButton::Modifier) => self.modifier.set(false),
                 ToolEvent::Pressed(ToolButton::Primary) => {
                     if self.active.get()
-                        && let Some(aim) = pointer_pose(self.hand.get()).or_else(camera_pose)
-                        && let Err(err) = spawn::spawn(&self.templates, self.color.get(), &aim)
+                        && let Some(aim) = self.aim()
                     {
-                        eprintln!("spawner: spawn failed: {err:?}");
+                        self.drag =
+                            Some(BoxDrag::begin(&aim, !self.modifier.get(), self.color.get()));
                     }
+                }
+                ToolEvent::Released(ToolButton::Primary) => {
+                    if let Some(drag) = self.drag.take()
+                        && let Some(aim) = self.aim()
+                        && let Err(err) = spawn::commit_drag(
+                            &self.templates,
+                            drag,
+                            self.color.get(),
+                            self.preset.get(),
+                            &aim,
+                        )
+                    {
+                        eprintln!("builder: commit failed: {err:?}");
+                    }
+                }
+                ToolEvent::Pressed(ToolButton::Secondary) if self.active.get() => {
+                    self.cycle_preset(1);
+                }
+                ToolEvent::Scroll(delta) if self.active.get() && delta.abs() > 0.01 => {
+                    self.cycle_preset(if delta > 0.0 { 1 } else { -1 });
                 }
                 ToolEvent::Pressed(_) | ToolEvent::Released(_) | ToolEvent::Scroll(_) => {}
             }
+        }
+
+        let aim = self.aim();
+        let snap = !self.modifier.get();
+        if let (Some(drag), Some(aim)) = (&mut self.drag, aim) {
+            drag.update(&aim, snap);
         }
         Ok(())
     }

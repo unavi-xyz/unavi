@@ -107,7 +107,10 @@ impl Artifact {
                 shroud,
                 Property::Transform(Transform::new(SHROUD_OFFSET, point_forward, Vec3::ONE)),
             )
-            .set(shroud, Property::Material(frosted_glass(style::FROST_GROUND)))
+            .set(
+                shroud,
+                Property::Material(frosted_glass(style::FROST_GROUND)),
+            )
             .set(emitter, Property::Parent(Some(body)))
             .set(
                 emitter,

@@ -77,31 +77,34 @@ mod summon;
 wired_guest::generate_script!(Script);
 
 struct Script {
-    root:      Root,
-    hand:      Toolbelt,
-    home:      Home,
-    nav:       Nav,
+    root:          Root,
+    hand:          Toolbelt,
+    home:          Home,
+    nav:           Nav,
     /// The visor script's lenses, mirrored as toggles.
-    visor:     Visor,
-    summon:    Summon,
+    visor:         Visor,
+    summon:        Summon,
     /// Attaches the halo's document to the user's body.
-    body:      Body,
+    body:          Body,
     /// The space last tick, so a respawn, travel or home can close the halo.
-    space:     Residence,
+    space:         Residence,
     /// The body of whatever is in hand, and the physgun's muzzle.
-    artifact:  Artifact,
+    artifact:      Artifact,
     /// The menu button, and the buttons halo forwards to the tool in hand.
     /// Presses on a surface belong to it, and VUI's surfaces have their own
     /// listeners.
-    input:     InputSubscription,
+    input:         InputSubscription,
     /// The pointer that last pressed a button: the hand a tool chosen now
     /// goes into.
-    aim:       PointerKind,
+    aim:           PointerKind,
     /// Every edit the local user's tools kept, to undo and redo.
-    history:   History,
-    shortcuts: Shortcuts,
+    history:       History,
+    shortcuts:     Shortcuts,
     /// Says what an undo or redo did.
-    notice:    Notice,
+    notice:        Notice,
+    /// One-shot first-run cue countdown while in a space before Halo is opened.
+    hint_ticks:    Option<u32>,
+    ever_summoned: bool,
 }
 
 impl Script {
@@ -274,20 +277,22 @@ impl Script {
 impl ScriptBehavior for Script {
     fn init() -> anyhow::Result<Self> {
         let mut script = Self {
-            root:      Root::new()?,
-            hand:      Toolbelt::new(),
-            home:      Home::default(),
-            nav:       Nav::default(),
-            visor:     Visor::default(),
-            summon:    Summon::default(),
-            body:      Body::default(),
-            space:     Residence::default(),
-            artifact:  Artifact::new()?,
-            input:     device::listen()?,
-            aim:       PointerKind::Screen,
-            history:   History::new(),
-            shortcuts: Shortcuts::default(),
-            notice:    Notice::new()?,
+            root:          Root::new()?,
+            hand:          Toolbelt::new(),
+            home:          Home::default(),
+            nav:           Nav::default(),
+            visor:         Visor::default(),
+            summon:        Summon::default(),
+            body:          Body::default(),
+            space:         Residence::default(),
+            artifact:      Artifact::new()?,
+            input:         device::listen()?,
+            aim:           PointerKind::Screen,
+            history:       History::new(),
+            shortcuts:     Shortcuts::default(),
+            notice:        Notice::new()?,
+            hint_ticks:    Some(96),
+            ever_summoned: false,
         };
         // Listening before asking, so the answer cannot arrive unheard.
         script.visor.start();
@@ -311,8 +316,33 @@ impl ScriptBehavior for Script {
 
         // A respawn, a travel or home changes the space; a menu opened in the
         // one the user left no longer belongs to them.
-        if self.space.step(current_space().ok().flatten()) {
+        let here = current_space().ok().flatten();
+        if self.space.step(here) {
             self.put_away()?;
+        }
+
+        if self.summon.is_up() {
+            self.ever_summoned = true;
+            self.hint_ticks = None;
+        } else if here.is_some()
+            && !self.ever_summoned
+            && let Some(left) = self.hint_ticks
+        {
+            if left == 0 {
+                self.hint_ticks = None;
+                let line = if crate::wired::agent::local::viewport()
+                    .ok()
+                    .flatten()
+                    .is_some()
+                {
+                    "Press Tab to open Halo"
+                } else {
+                    "Press Menu to open Halo"
+                };
+                self.notice.hint("Halo", line);
+            } else {
+                self.hint_ticks = Some(left - 1);
+            }
         }
 
         let Some(eye) = camera_pose() else {

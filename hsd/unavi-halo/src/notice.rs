@@ -47,10 +47,10 @@ const COLUMNS: u32 = 24;
 const TEXT: u32 = 0;
 
 pub struct Notice {
-    pane:   Pane,
+    pane:  Pane,
     /// Seconds until it goes, zero while it is down.
-    left:   f32,
-    inbox:  Option<MessageSubscription>,
+    left:  f32,
+    inbox: Option<MessageSubscription>,
 }
 
 impl Notice {
@@ -115,6 +115,11 @@ impl Notice {
     /// Surfaces the current Halo page count.
     pub fn page(&mut self, current: u32, total: u32) {
         self.show("Halo", Some(&format!("Page {current} of {total}")));
+    }
+
+    /// Shows a calm one-shot onboarding cue.
+    pub fn hint(&mut self, title: &str, line: &str) {
+        self.show(title, Some(line));
     }
 
     /// Says `title`, over `line` when there is one.

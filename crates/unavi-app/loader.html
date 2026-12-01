@@ -75,15 +75,23 @@
         max-width: 100%;
         height: var(--dot);
         overflow: hidden;
-        background: radial-gradient(circle, rgba(15, 15, 15, 0.14) 0 36%, rgba(15, 15, 15, 0.001) 38%)
+        background: radial-gradient(
+            circle,
+            rgba(15, 15, 15, 0.14) 0 36%,
+            rgba(15, 15, 15, 0.001) 38%
+          )
           0 0 / var(--dot) var(--dot);
       }
 
       .progress-fill {
         width: 0;
         height: 100%;
-        background: radial-gradient(circle, var(--fg) 0 36%, rgba(15, 15, 15, 0.001) 38%) 0 0 /
-          var(--dot) var(--dot);
+        background: radial-gradient(
+            circle,
+            var(--fg) 0 36%,
+            rgba(15, 15, 15, 0.001) 38%
+          )
+          0 0 / var(--dot) var(--dot);
       }
 
       .progress.indeterminate .progress-fill {
@@ -230,7 +238,8 @@
             label.textContent = "starting";
           } else if (known) {
             const fraction = Math.min(state.current / state.total, 1);
-            fill.style.width = (Math.floor(fraction * CELLS) / CELLS) * 100 + "%";
+            fill.style.width =
+              (Math.floor(fraction * CELLS) / CELLS) * 100 + "%";
             label.textContent = `downloading ${megabytes(state.current)} / ${megabytes(state.total)} MB`;
           } else if (state.current > 0) {
             label.textContent = `downloading ${megabytes(state.current)} MB`;

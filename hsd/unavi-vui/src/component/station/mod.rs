@@ -267,7 +267,7 @@ impl<T: Copy + PartialEq> Station<T> {
             .into_iter()
             .zip(poses)
             .map(|(leaf, pose)| Place {
-                tabs:  leaf.tabs.to_vec(),
+                tabs: leaf.tabs.to_vec(),
                 shown: leaf.tabs.iter().find(|id| !self.is_afloat(id)).copied(),
                 pose,
             })

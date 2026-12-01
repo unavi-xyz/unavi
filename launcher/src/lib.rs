@@ -1,3 +1,7 @@
+// `#[component]` expands to a `Props` derive whose generated enum trips this
+// lint; there is no source-level empty enum in the crate.
+#![allow(clippy::empty_enums)]
+
 use std::sync::LazyLock;
 
 use config::ConfigStore;

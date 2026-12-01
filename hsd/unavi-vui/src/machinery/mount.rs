@@ -111,10 +111,13 @@ pub fn landed(at: Vec3, eye: &Transform, tuning: &Tuning) -> Transform {
 #[must_use]
 pub fn held_at(eye: &Transform, hand: Vec3, reach: f32) -> Vec3 {
     let along = (hand - eye.translation).normalize_or_zero();
-    let along = if along == Vec3::ZERO { eye.forward() } else { along };
+    let along = if along == Vec3::ZERO {
+        eye.forward()
+    } else {
+        along
+    };
     eye.translation + along * reach
 }
-
 
 #[cfg(test)]
 mod tests {

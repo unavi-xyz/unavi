@@ -64,7 +64,11 @@ deny              = [{ deny-multiple-versions = true, name = "bevy" }, { deny-mu
 multiple-versions = "warn"
 
 [sources]
-allow-git        = ["https://github.com/m11m/iroh-blobs"]
+allow-git        = [
+  "https://github.com/MaximilianHausen/bevy_oxr",
+  "https://github.com/arkavo-com/iroh-docs",
+  "https://github.com/m11m/iroh-blobs",
+]
 allow-registry   = ["https://github.com/rust-lang/crates.io-index"]
 unknown-git      = "deny"
 unknown-registry = "deny"

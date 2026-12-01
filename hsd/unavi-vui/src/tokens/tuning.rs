@@ -153,11 +153,11 @@ pub struct Tuning {
 
     /// Metres in one em of a pane's body type. Every length a pane lays out
     /// is in ems, so this is the whole of its size.
-    pub pane_em:   f32,
+    pub pane_em:      f32,
     /// The same for a pane that stands.
-    pub stand_em:  f32,
+    pub stand_em:     f32,
     /// Metres its type and rules stand proud of the pane.
-    pub pane_lift: f32,
+    pub pane_lift:    f32,
     /// Metres from the eye at which a pane is read, which a held pane is
     /// kept at.
     pub pane_reading: f32,
@@ -235,9 +235,9 @@ impl Tuning {
         key_label_drop: 0.52,
         pip_cap:        9,
 
-        pane_em:   em(style::MRAD_BODY, PANE_READING),
-        stand_em:  em(style::MRAD_BODY, STAND_READING),
-        pane_lift: 0.0015,
+        pane_em:      em(style::MRAD_BODY, PANE_READING),
+        stand_em:     em(style::MRAD_BODY, STAND_READING),
+        pane_lift:    0.0015,
         pane_reading: PANE_READING,
 
         station_reach: PANE_READING,

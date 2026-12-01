@@ -49,7 +49,7 @@ fn screen() -> Option<dock::Screen> {
             w: screen.width,
             h: screen.height,
         },
-        fov: screen.fov,
+        fov:    screen.fov,
     })
 }
 
@@ -77,33 +77,33 @@ pub struct SurfaceId(usize);
 /// scene and frees its index for the next `orbit`/`grid`, rather than
 /// growing forever across a script's whole life.
 pub struct Vui {
-    doc:     Document,
-    tuning:  Tuning,
-    palette: Palette,
-    slots:   Vec<Option<Slot>>,
-    free:    Vec<usize>,
+    doc:      Document,
+    tuning:   Tuning,
+    palette:  Palette,
+    slots:    Vec<Option<Slot>>,
+    free:     Vec<usize>,
     /// Framed pages of blocks, standing or floating where a script put them.
-    panes:   Panes,
+    panes:    Panes,
     /// Panes arranged together.
     stations: Stations,
     /// Seconds of updates so far, which notices are timed against.
-    now:     f64,
+    now:      f64,
     /// The previous fixed tick's eye, which a respawn is told apart by.
-    jumps:   Watch,
+    jumps:    Watch,
 }
 
 impl Vui {
     pub fn new() -> anyhow::Result<Self> {
         Ok(Self {
-            doc:     crate::wired::scene::document::script_document()?,
-            tuning:  Tuning::DEFAULT,
-            palette: Palette::DEFAULT,
-            slots:   Vec::new(),
-            free:    Vec::new(),
-            panes:   Panes::default(),
+            doc:      crate::wired::scene::document::script_document()?,
+            tuning:   Tuning::DEFAULT,
+            palette:  Palette::DEFAULT,
+            slots:    Vec::new(),
+            free:     Vec::new(),
+            panes:    Panes::default(),
             stations: Stations::default(),
-            now:     0.0,
-            jumps:   Watch::default(),
+            now:      0.0,
+            jumps:    Watch::default(),
         })
     }
 

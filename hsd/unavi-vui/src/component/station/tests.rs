@@ -116,9 +116,15 @@ fn summoning_stands_every_pane_around_the_viewer() {
         assert!(stage.shown[&id]);
         let away = stage.hung[&id].translation - eye;
         let flat = away.x.hypot(away.z);
-        assert!((flat - reach).abs() < 1.0e-3, "pane {id} is {flat} from the axis");
+        assert!(
+            (flat - reach).abs() < 1.0e-3,
+            "pane {id} is {flat} from the axis"
+        );
     }
-    assert!(stage.hung[&1].translation.x < stage.hung[&3].translation.x, "left to right");
+    assert!(
+        stage.hung[&1].translation.x < stage.hung[&3].translation.x,
+        "left to right"
+    );
     let middle = stage.hung[&2].translation;
     assert!(
         (middle.x - eye.x).abs() < 1.0e-3 && (middle.z - (eye.z - reach)).abs() < 1.0e-3,
@@ -161,7 +167,11 @@ fn a_pane_pulled_out_floats_where_it_hung_and_leaves_its_place_empty() {
 
     assert!(stage.carried.contains(&2));
     assert_eq!(stage.at[&2], hung.translation);
-    assert_eq!((stage.hung[&1], stage.hung[&3]), others, "the rest do not move up");
+    assert_eq!(
+        (stage.hung[&1], stage.hung[&3]),
+        others,
+        "the rest do not move up"
+    );
 }
 
 #[test]
@@ -198,7 +208,11 @@ fn a_pane_let_go_beside_another_goes_to_the_nearest_place() {
     assert!(station.afloat.is_empty());
     let leaves = station.tiling.leaves(Default::default());
     assert_eq!(leaves.len(), 2, "the place it left collapsed");
-    assert_eq!(leaves[1].tabs, [2, 3], "it came first, so it is the one shown");
+    assert_eq!(
+        leaves[1].tabs,
+        [2, 3],
+        "it came first, so it is the one shown"
+    );
     assert!(stage.shown[&2]);
     assert!(!stage.shown[&3]);
 }
@@ -244,9 +258,7 @@ fn a_pane_afloat_can_be_picked_up_and_put_back() {
 
 #[test]
 fn pulling_the_pane_shown_in_a_tabbed_leaf_shows_the_next() {
-    let mut station = Station::new(
-        Tiling::new(Node::Tabs(vec![1, 2])).unwrap(),
-    );
+    let mut station = Station::new(Tiling::new(Node::Tabs(vec![1, 2])).unwrap());
     station.summon();
     let mut stage = Fake::default();
     step(&mut station, &mut stage);
@@ -288,10 +300,7 @@ fn clearing_a_station_takes_its_panes_off_their_mounts_but_not_those_afloat() {
 #[test]
 fn docking_lays_the_panes_against_the_screens_edges_and_they_follow_the_eye() {
     let screen = Screen {
-        pixels: Cells {
-            w: 2560,
-            h: 1440,
-        },
+        pixels: Cells { w: 2560, h: 1440 },
         fov:    1.0,
     };
     let mut station = row();
@@ -304,13 +313,16 @@ fn docking_lays_the_panes_against_the_screens_edges_and_they_follow_the_eye() {
         assert!(stage.shown[&id]);
         let at = stage.hung[&id].translation;
         assert!(at.z < eye.z, "pane {id} is in front of the eye");
-        assert!((at.y - eye.y).abs() < 0.2, "pane {id} is level with the eye");
+        assert!(
+            (at.y - eye.y).abs() < 0.2,
+            "pane {id} is level with the eye"
+        );
     }
-    let (left, right) = (
-        stage.hung[&1].translation.x,
-        stage.hung[&3].translation.x,
+    let (left, right) = (stage.hung[&1].translation.x, stage.hung[&3].translation.x);
+    assert!(
+        left < eye.x && right > eye.x,
+        "one either side of the middle"
     );
-    assert!(left < eye.x && right > eye.x, "one either side of the middle");
 
     // The station follows the eye rather than staying where it was summoned.
     let elsewhere = Transform::from_translation(Vec3::new(-4.0, 1.6, -2.0));

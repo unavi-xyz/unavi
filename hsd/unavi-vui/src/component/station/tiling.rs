@@ -57,7 +57,10 @@ pub struct Part<T> {
 pub enum Node<T> {
     /// Items as tabs, the first shown.
     Tabs(Vec<T>),
-    Split { axis: Axis, parts: Vec<Part<T>> },
+    Split {
+        axis:  Axis,
+        parts: Vec<Part<T>>,
+    },
 }
 
 /// A leaf and the cells it was given.
@@ -240,10 +243,13 @@ fn collect<'a, T>(node: &'a Node<T>, slot: Slot, out: &mut Vec<Leaf<'a, T>>) {
 
 fn natural<T>(node: &Node<T>, size: &impl Fn(&T) -> Cells) -> Cells {
     match node {
-        Node::Tabs(items) => items.iter().map(size).fold(Cells::default(), |most, cells| Cells {
-            w: most.w.max(cells.w),
-            h: most.h.max(cells.h),
-        }),
+        Node::Tabs(items) => items
+            .iter()
+            .map(size)
+            .fold(Cells::default(), |most, cells| Cells {
+                w: most.w.max(cells.w),
+                h: most.h.max(cells.h),
+            }),
         Node::Split { axis, parts } => {
             let needs = parts
                 .iter()
@@ -376,16 +382,30 @@ mod tests {
         assert_eq!(
             slots,
             [
-                Slot { x: 0, y: 0, w: 25, h: 40 },
-                Slot { x: 25, y: 0, w: 75, h: 40 },
+                Slot {
+                    x: 0,
+                    y: 0,
+                    w: 25,
+                    h: 40,
+                },
+                Slot {
+                    x: 25,
+                    y: 0,
+                    w: 75,
+                    h: 40,
+                },
             ]
         );
     }
 
     #[test]
     fn shares_that_do_not_divide_evenly_still_add_up() {
-        let tiling =
-            Tiling::new(down(vec![part(1, tab(1)), part(1, tab(2)), part(1, tab(3))])).unwrap();
+        let tiling = Tiling::new(down(vec![
+            part(1, tab(1)),
+            part(1, tab(2)),
+            part(1, tab(3)),
+        ]))
+        .unwrap();
         let region = Cells { w: 10, h: 11 };
         let heights = tiling
             .leaves(region)
@@ -404,8 +424,24 @@ mod tests {
         ]))
         .unwrap();
         let leaves = tiling.leaves(REGION);
-        assert_eq!(leaves[1].slot, Slot { x: 50, y: 0, w: 50, h: 20 });
-        assert_eq!(leaves[2].slot, Slot { x: 50, y: 20, w: 50, h: 20 });
+        assert_eq!(
+            leaves[1].slot,
+            Slot {
+                x: 50,
+                y: 0,
+                w: 50,
+                h: 20,
+            }
+        );
+        assert_eq!(
+            leaves[2].slot,
+            Slot {
+                x: 50,
+                y: 20,
+                w: 50,
+                h: 20,
+            }
+        );
     }
 
     #[test]
@@ -424,8 +460,24 @@ mod tests {
         assert_eq!(
             slots,
             [
-                (vec![1], Slot { x: 0, y: 0, w: 50, h: 40 }),
-                (vec![2], Slot { x: 50, y: 0, w: 50, h: 40 }),
+                (
+                    vec![1],
+                    Slot {
+                        x: 0,
+                        y: 0,
+                        w: 50,
+                        h: 40,
+                    }
+                ),
+                (
+                    vec![2],
+                    Slot {
+                        x: 50,
+                        y: 0,
+                        w: 50,
+                        h: 40,
+                    }
+                ),
             ],
             "the down split left with one part is that part"
         );
@@ -465,9 +517,18 @@ mod tests {
 
     #[test]
     fn a_tiling_with_an_empty_part_or_a_repeat_is_refused() {
-        assert_eq!(Tiling::new(Node::Tabs(Vec::<u32>::new())), Err(Invalid::EmptyLeaf));
-        assert_eq!(Tiling::<u32>::new(across(Vec::new())), Err(Invalid::EmptySplit));
-        assert_eq!(Tiling::new(across(vec![part(0, tab(1))])), Err(Invalid::NoWeight));
+        assert_eq!(
+            Tiling::new(Node::Tabs(Vec::<u32>::new())),
+            Err(Invalid::EmptyLeaf)
+        );
+        assert_eq!(
+            Tiling::<u32>::new(across(Vec::new())),
+            Err(Invalid::EmptySplit)
+        );
+        assert_eq!(
+            Tiling::new(across(vec![part(0, tab(1))])),
+            Err(Invalid::NoWeight)
+        );
         assert_eq!(
             Tiling::new(across(vec![part(1, tab(1)), part(1, tab(1))])),
             Err(Invalid::Twice)

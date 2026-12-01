@@ -84,7 +84,8 @@ fn bone_name(value: &str) -> Result<HumanBoneName, ScriptError> {
 
 #[wasm_bindgen]
 impl Runtime {
-    #[wasm_bindgen(js_name = "cameraTransform")]    pub fn camera_transform(&self) -> Result<JsValue, JsValue> {
+    #[wasm_bindgen(js_name = "cameraTransform")]
+    pub fn camera_transform(&self) -> Result<JsValue, JsValue> {
         agent::camera_transform(&self.host.borrow())
             .map(convert::wit_transform)
             .map_err(convert::raise)

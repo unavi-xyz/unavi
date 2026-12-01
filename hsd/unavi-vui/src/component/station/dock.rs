@@ -125,7 +125,10 @@ mod tests {
         Tiling,
     };
 
-    const GRAIN: Grain = Grain { column: 8, line: 16 };
+    const GRAIN: Grain = Grain {
+        column: 8,
+        line:   16,
+    };
     const VIEW: Cells = Cells { w: 240, h: 67 };
 
     /// Hierarchy at the left, properties at the right, and a bar across the
@@ -248,7 +251,10 @@ mod tests {
     #[test]
     fn snapping_moves_the_station_by_less_than_a_line() {
         let (depth, _) = grain(0.0102, 0.0255, &screen(), 0.85);
-        assert!((depth - 0.85).abs() < 0.05, "{depth} is not near the reading distance");
+        assert!(
+            (depth - 0.85).abs() < 0.05,
+            "{depth} is not near the reading distance"
+        );
     }
 
     #[test]

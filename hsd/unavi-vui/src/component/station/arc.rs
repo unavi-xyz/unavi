@@ -101,7 +101,7 @@ mod tests {
 
     fn slots() -> (Vec<Slot>, Cells) {
         let tiling = Tiling::new(Node::Split {
-            axis: Axis::Down,
+            axis:  Axis::Down,
             parts: vec![
                 Part {
                     weight: 3,
@@ -132,7 +132,11 @@ mod tests {
         .unwrap();
         let region = Cells { w: 160, h: 80 };
         (
-            tiling.leaves(region).into_iter().map(|leaf| leaf.slot).collect(),
+            tiling
+                .leaves(region)
+                .into_iter()
+                .map(|leaf| leaf.slot)
+                .collect(),
             region,
         )
     }
@@ -169,7 +173,10 @@ mod tests {
         for pose in arc().poses(&slots, region) {
             let front = pose.rotation * Vec3::Z;
             let to_axis = Vec3::new(-pose.translation.x, 0.0, -pose.translation.z).normalize();
-            assert!((front - to_axis).length() < 1.0e-4, "{front} is not {to_axis}");
+            assert!(
+                (front - to_axis).length() < 1.0e-4,
+                "{front} is not {to_axis}"
+            );
         }
     }
 
@@ -203,8 +210,18 @@ mod tests {
     #[test]
     fn a_station_taller_than_the_band_is_centred_in_it() {
         let slots = [
-            Slot { x: 0, y: 0, w: 40, h: 40 },
-            Slot { x: 0, y: 40, w: 40, h: 40 },
+            Slot {
+                x: 0,
+                y: 0,
+                w: 40,
+                h: 40,
+            },
+            Slot {
+                x: 0,
+                y: 40,
+                w: 40,
+                h: 40,
+            },
         ];
         let region = Cells { w: 40, h: 400 };
         let tuning = Tuning::DEFAULT;

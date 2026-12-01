@@ -60,10 +60,7 @@ impl GuestStation for StationRes {
     }
 
     fn shown(&self) -> bool {
-        VUI.with_borrow(|vui| {
-            vui.as_ref()
-                .is_some_and(|vui| vui.station_shown(self.0))
-        })
+        VUI.with_borrow(|vui| vui.as_ref().is_some_and(|vui| vui.station_shown(self.0)))
     }
 }
 

@@ -77,7 +77,10 @@ impl Panes {
             .and_then(Option::as_ref)
             .map_or((0, 0), |mounted| {
                 let size = mounted.pane.size();
-                ((size.x / COLUMN).round() as u32, (size.y / LINE).round() as u32)
+                (
+                    (size.x / COLUMN).round() as u32,
+                    (size.y / LINE).round() as u32,
+                )
             })
     }
 }

@@ -67,7 +67,7 @@ pub fn build(doc: &Document) -> anyhow::Result<()> {
             Property::Transform(Transform::from_translation(Vec3::new(
                 0.0,
                 0.12,
-                PLINTH_SIZE.z * 0.5 + 0.008,
+                PLINTH_SIZE.z.mul_add(0.5, 0.008),
             ))),
         )
         .set(

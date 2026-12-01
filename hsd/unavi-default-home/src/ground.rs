@@ -33,7 +33,7 @@ use crate::{
 
 pub const GROUND_RADIUS: f32 = horizon::FADE_END;
 const GROUND_THICK: f32 = 0.5;
-const GROUND_SEGMENTS: u32 = 64;
+const GROUND_SEGMENTS: u32 = 96;
 
 /// How much of the document's hue the ground takes, as a mix fraction of
 /// linear colour.

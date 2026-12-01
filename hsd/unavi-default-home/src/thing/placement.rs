@@ -7,10 +7,10 @@ use wired_guest::math::Vec3;
 const SPAWN_RADIUS: f32 = 4.0;
 
 /// Nearest distance from spawn, and how much farther a thing may stand.
-const NEAREST: f32 = SPAWN_RADIUS + 2.0;
-const SPREAD: f32 = 3.0;
+const NEAREST: f32 = SPAWN_RADIUS + 5.0;
+const SPREAD: f32 = 4.0;
 /// Half the arc, in radians from the direction opposite the gate.
-const SWEEP: f32 = 1.92;
+const SWEEP: f32 = 0.8;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Pose {
@@ -37,7 +37,10 @@ pub fn placement(id: (u64, u64, u64, u64)) -> Pose {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ground::GROUND_RADIUS;
+    use crate::{
+        ground::GROUND_RADIUS,
+        room::WINDOW_WALL_Z,
+    };
 
     /// The gate's prim in the space asset.
     const GATE_AT: Vec3 = Vec3::new(0.0, 0.0, -10.0);
@@ -57,12 +60,12 @@ mod tests {
     }
 
     #[test]
-    fn a_thing_stands_on_the_slab_clear_of_spawn_and_the_gate() {
-        let edge = GROUND_RADIUS - 2.0;
+    fn a_thing_stands_outdoors_clear_of_spawn_and_the_gate() {
         for id in ids() {
             let at = placement(id).position;
-            assert!(at.length() <= edge, "{id:?} stands at {at}");
-            assert!(at.length() > SPAWN_RADIUS + 1.5, "{id:?} stands at {at}");
+            assert!(at.length() <= GROUND_RADIUS - 2.0, "{id:?} stands at {at}");
+            assert!(at.length() > SPAWN_RADIUS + 2.0, "{id:?} stands at {at}");
+            assert!(at.z > WINDOW_WALL_Z, "{id:?} stands indoors at {at}");
             assert!(at.distance(GATE_AT) > 6.0, "{id:?} stands at {at}");
         }
     }

@@ -5,6 +5,8 @@
 mod ground;
 mod horizon;
 mod onboarding;
+mod outdoors;
+mod room;
 mod thing;
 
 use crate::wired::scene::document::script_document;
@@ -19,6 +21,8 @@ impl ScriptBehavior for Script {
         let id = doc.id();
 
         ground::build(&doc, id)?;
+        room::build(&doc, id)?;
+        outdoors::build(&doc, id)?;
         thing::build(&doc, id)?;
         onboarding::build(&doc)?;
 

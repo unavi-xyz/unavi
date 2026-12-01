@@ -20,8 +20,8 @@ use crate::wired::shading::graph::{
 };
 
 /// Metres from the slab's centre where the dithered edge begins and ends.
-const FADE_START: f32 = 8.0;
-pub const FADE_END: f32 = 14.0;
+const FADE_START: f32 = 20.0;
+pub const FADE_END: f32 = 30.0;
 
 /// Public input 0 of [`graph`].
 const COLOR: u16 = 0;

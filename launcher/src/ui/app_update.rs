@@ -44,15 +44,13 @@ pub fn AppUpdate() -> Element {
                     }
                     Ok(Err(e)) => {
                         error!("Error checking app updates: {e:?}");
-                        update_status.set(Some(UpdateStatus::Error(format!(
-                            "app update failed: {e}"
-                        ))));
+                        update_status
+                            .set(Some(UpdateStatus::Error(format!("app update failed: {e}"))));
                     }
                     Err(e) => {
                         error!("Task error: {e:?}");
-                        update_status.set(Some(UpdateStatus::Error(format!(
-                            "app update failed: {e}"
-                        ))));
+                        update_status
+                            .set(Some(UpdateStatus::Error(format!("app update failed: {e}"))));
                     }
                 }
 

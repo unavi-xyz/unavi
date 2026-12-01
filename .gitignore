@@ -31,7 +31,9 @@ deps/
 
 # Other
 *.db
-docs/
+AGENTS.md
+AUTOLITH.org
+wiki/
 
 # Runtime artifacts
 server.pid

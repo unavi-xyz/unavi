@@ -2,16 +2,7 @@
 //! in: its floor, and the gate that decides when to leave.
 
 use avian3d::prelude::*;
-use bevy::{
-    image::{
-        ImageAddressMode,
-        ImageLoaderSettings,
-        ImageSampler,
-        ImageSamplerDescriptor,
-    },
-    math::Affine2,
-    prelude::*,
-};
+use bevy::prelude::*;
 use unavi_agent::{
     LocalAgent,
     LocalAgentEntities,
@@ -26,6 +17,7 @@ use unavi_space::grid::{
 
 pub mod arrival;
 pub mod ground;
+pub mod ui;
 
 #[cfg(test)] mod tests;
 
@@ -37,34 +29,20 @@ const LIMBO_SPAWN_OFFSET: Vec3 = Vec3::new(3.0, 0.0, 3.0);
 /// Half the floor's extent on each horizontal axis.
 const PLANE_SIZE: f32 = 2048.0;
 const FLOOR_THICKNESS: f32 = 1.0;
-const TEXTURE_SIZE: f32 = 16.0;
 
 #[derive(Component)]
 pub struct Limbo;
 
 pub fn spawn_limbo(
-    asset_server: Res<AssetServer>,
     mut commands: Commands,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    let dev_white = asset_server
-        .load_builder()
-        .with_settings(|s: &mut ImageLoaderSettings| {
-            let mut desc = ImageSamplerDescriptor::nearest();
-            desc.address_mode_u = ImageAddressMode::Repeat;
-            desc.address_mode_v = ImageAddressMode::Repeat;
-            desc.address_mode_w = ImageAddressMode::Repeat;
-            s.sampler = ImageSampler::Descriptor(desc);
-        })
-        .load("image/dev-white.png");
-
+    // Calm architectural matte floor instead of a dev checkerboard texture.
     let material = StandardMaterial {
-        base_color_texture: Some(dev_white),
-        clearcoat: 0.4,
-        clearcoat_perceptual_roughness: 0.4,
-        perceptual_roughness: 0.7,
-        uv_transform: Affine2::from_scale(Vec2::splat(PLANE_SIZE / TEXTURE_SIZE)),
+        base_color: Color::srgb(0.95, 0.95, 0.97),
+        perceptual_roughness: 0.85,
+        metallic: 0.0,
         ..Default::default()
     };
 

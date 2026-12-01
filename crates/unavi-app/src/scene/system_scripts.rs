@@ -7,6 +7,7 @@ const TOOL_HSDS: &[&str] = &[
     "hsd/unavi_spawner.hsdz",
     "hsd/unavi_physgun.hsdz",
     "hsd/unavi_inspector.hsdz",
+    "hsd/unavi_wire.hsdz",
 ];
 
 /// Loads the shell (the halo and the visor) and the tools it ships with.

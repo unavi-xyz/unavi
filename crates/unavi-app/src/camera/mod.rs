@@ -7,9 +7,13 @@ use bevy::{
         Hdr,
     },
     light::ShadowFilteringMethod,
-    pbr::ScreenSpaceTransmission,
+    pbr::{
+        ScreenSpaceTransmission,
+        ScreenSpaceTransmissionQuality,
+    },
     prelude::*,
 };
+use unavi_agent::config::InputMode;
 use unavi_portal::view::camera::PortalCamera;
 
 mod sky;
@@ -50,18 +54,29 @@ pub fn apply_camera_effects(
     mut commands: Commands,
     sky: Res<sky::blend::SkyBlend>,
     veil: Res<veil::Veil>,
+    input_mode: Res<InputMode>,
 ) {
     let entity = trigger.entity;
     if portal_cameras.contains(entity) {
         return;
     }
 
+    let is_xr = input_mode.is_xr();
+    let transmission = if is_xr {
+        ScreenSpaceTransmission {
+            steps:   1,
+            quality: ScreenSpaceTransmissionQuality::Low,
+        }
+    } else {
+        ScreenSpaceTransmission::default()
+    };
+
     commands.entity(entity).insert((
         Hdr,
         Exposure::SUNLIGHT,
         // Without it every graph that reads the scene behind it, frost
         // panes and mote glass, reads black.
-        ScreenSpaceTransmission::default(),
+        transmission,
         ShadowFilteringMethod::Gaussian,
         DistanceFog {
             color: sky.palette().fog().into(),
@@ -70,12 +85,17 @@ pub fn apply_camera_effects(
         },
     ));
 
-    cfg_select! {
-        all(target_family = "wasm", not(feature = "webgpu")) => {
-            commands.entity(entity).insert(Msaa::Sample4);
-        }
-        _ => {
-            commands.entity(entity).insert(Msaa::Sample8);
+    if is_xr {
+        // Stereo eye cameras double fragment and resolve cost; cap MSAA at 4x.
+        commands.entity(entity).insert(Msaa::Sample4);
+    } else {
+        cfg_select! {
+            all(target_family = "wasm", not(feature = "webgpu")) => {
+                commands.entity(entity).insert(Msaa::Sample4);
+            }
+            _ => {
+                commands.entity(entity).insert(Msaa::Sample8);
+            }
         }
     }
 }

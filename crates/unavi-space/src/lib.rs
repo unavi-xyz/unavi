@@ -36,7 +36,7 @@ pub mod pinned;
 pub mod portal;
 pub mod profiles;
 pub mod replication;
-mod scene;
+pub mod scene;
 pub mod spawn;
 mod sync_peers;
 #[cfg(test)] mod test_store;

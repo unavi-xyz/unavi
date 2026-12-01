@@ -87,6 +87,16 @@ impl LimboArrival {
             .map(|ready| ready.space)
     }
 
+    #[must_use]
+    pub const fn is_timed_out(&self) -> bool {
+        self.timed_out
+    }
+
+    pub fn reset_timeout(&mut self, now: Duration) {
+        self.timeout = now + SPACE_LOAD_TIMEOUT;
+        self.timed_out = false;
+    }
+
     /// Waits for `target` instead, dropping whatever was found for the last
     /// and restarting the load timeout.
     pub fn retarget(&mut self, target: SpaceId, now: Duration) {

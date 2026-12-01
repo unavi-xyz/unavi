@@ -37,6 +37,8 @@ impl Plugin for ScenePlugin {
             .init_resource::<travel::Departing>()
             .insert_resource(startup::StartupHold)
             .add_observer(limbo::arrival::enter_space)
+            .add_observer(limbo::ui::on_limbo_retry)
+            .add_observer(limbo::ui::on_limbo_home)
             .add_observer(respawn::respawn)
             .add_observer(home::enter_home)
             .add_systems(
@@ -44,6 +46,7 @@ impl Plugin for ScenePlugin {
                 (
                     limbo::arrival::arm_limbo_arrival,
                     limbo::spawn_limbo,
+                    limbo::ui::spawn_limbo_ui,
                     spawn_local_agent,
                     limbo::enter_limbo,
                 ),
@@ -57,7 +60,12 @@ impl Plugin for ScenePlugin {
             .add_systems(OnEnter(SceneState::Space), reveal_veil)
             .add_systems(
                 OnExit(SceneState::Limbo),
-                (limbo::despawn_limbo, build_iroh_router, limbo::leave_limbo),
+                (
+                    limbo::despawn_limbo,
+                    limbo::ui::despawn_limbo_ui,
+                    build_iroh_router,
+                    limbo::leave_limbo,
+                ),
             )
             .add_systems(
                 Startup,
@@ -73,6 +81,8 @@ impl Plugin for ScenePlugin {
                     home::resolve_home,
                     limbo::arrival::fall_back_to_limbo,
                     limbo::ground::probe_ground.run_if(in_state(SceneState::Limbo)),
+                    limbo::ui::update_limbo_ui.run_if(in_state(SceneState::Limbo)),
+                    limbo::ui::handle_limbo_actions.run_if(in_state(SceneState::Limbo)),
                     limbo::arrival::drive_limbo_exit,
                 )
                     .chain(),

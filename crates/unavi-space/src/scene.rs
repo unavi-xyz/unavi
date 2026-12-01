@@ -35,12 +35,18 @@ use crate::{
 
 #[derive(Component)]
 pub struct PendingScene {
-    /// Carries the document alongside its feed, so the component that lands
-    /// on the entity holds the same handle the fetch opened.
-    rx:      Receiver<(Document, DocFeed)>,
+    /// Carries the document alongside its feed (or the sync error), so the
+    /// component that lands on the entity holds the same handle the fetch
+    /// opened, and limbo can surface failures instead of waiting silently.
+    rx:      Receiver<Result<(Document, DocFeed), String>>,
     peers:   Vec<EndpointAddr>,
     _cancel: oneshot::Sender<()>,
 }
+
+/// Set on a `Space` entity when syncing its document failed, so limbo can
+/// display the error and offer a retry or return-home action.
+#[derive(Component, Clone, Debug)]
+pub struct SyncFailed(pub String);
 
 /// A space whose document is instanced on its entity or served locally.
 #[derive(Component)]
@@ -64,7 +70,11 @@ fn occupants<'a>(
 pub fn start_space_scenes(
     spaces: Query<
         (Entity, &Space, Option<&HsdNamespace>),
-        (Without<SceneStarted>, Without<PendingScene>),
+        (
+            Without<SceneStarted>,
+            Without<PendingScene>,
+            Without<SyncFailed>,
+        ),
     >,
     store: Option<Res<DataStore>>,
     peers: Query<(&Peer, &LastSeenIn)>,
@@ -116,11 +126,14 @@ pub fn start_space_scenes(
                 () = async { cancel_rx.await.ok(); } => {}
                 res = fetch => match res {
                     Ok(fetched) => {
-                        if tx.send(fetched).await.is_err() {
+                        if tx.send(Ok(fetched)).await.is_err() {
                             debug!(%ns, "space fetched after its scene was dropped");
                         }
                     }
-                    Err(err) => error!(?err, "failed syncing space document"),
+                    Err(err) => {
+                        error!(?err, "failed syncing space document");
+                        let _ = tx.send(Err(err.to_string())).await;
+                    }
                 },
             }
         });
@@ -138,22 +151,32 @@ pub fn instance_pending_scenes(
     mut commands: Commands,
 ) {
     for (entity, space, pending) in &pending {
-        let Ok((doc, feed)) = pending.rx.try_recv() else {
+        let Ok(result) = pending.rx.try_recv() else {
             continue;
         };
 
-        info!(space = %space.id(), "Instancing space");
-        commands
-            .entity(entity)
-            .try_insert((
-                Hsd::new(HsdState::new()),
-                HsdDocId(space.doc_id()),
-                HsdNamespace(doc),
-                SyncPeers(pending.peers.clone()),
-                feed,
-                SceneStarted,
-            ))
-            .try_remove::<PendingScene>();
+        match result {
+            Ok((doc, feed)) => {
+                info!(space = %space.id(), "Instancing space");
+                commands
+                    .entity(entity)
+                    .try_insert((
+                        Hsd::new(HsdState::new()),
+                        HsdDocId(space.doc_id()),
+                        HsdNamespace(doc),
+                        SyncPeers(pending.peers.clone()),
+                        feed,
+                        SceneStarted,
+                    ))
+                    .try_remove::<PendingScene>();
+            }
+            Err(err) => {
+                commands
+                    .entity(entity)
+                    .try_insert(SyncFailed(err))
+                    .try_remove::<PendingScene>();
+            }
+        }
     }
 }
 

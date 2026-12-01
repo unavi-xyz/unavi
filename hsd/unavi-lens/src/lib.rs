@@ -35,6 +35,8 @@ pub const TRAVEL: &str = "travel";
 pub const SOCIAL: &str = "social";
 /// The id of the documents lens.
 pub const DOCUMENTS: &str = "documents";
+/// The id of the peer safety station lens.
+pub const SAFETY: &str = "safety";
 
 /// Visor to everyone: every lens it has, as a [`Vec<Lens>`]. Sent at start,
 /// after every change, and in answer to [`ASK`].

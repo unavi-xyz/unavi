@@ -10,6 +10,7 @@ use unavi_lens::{
     DocumentId,
     Hold,
     Lens,
+    SAFETY,
     SOCIAL,
     TRAVEL,
     Wear,
@@ -41,6 +42,13 @@ impl Default for Registry {
                     id:          DOCUMENTS.to_owned(),
                     name:        "Documents".to_owned(),
                     description: "Corner brackets on nearby documents, in their authors' colours."
+                        .to_owned(),
+                    worn:        false,
+                },
+                Lens {
+                    id:          SAFETY.to_owned(),
+                    name:        "People & Safety".to_owned(),
+                    description: "Mute, trust, or block nearby and known peers in-world."
                         .to_owned(),
                     worn:        false,
                 },

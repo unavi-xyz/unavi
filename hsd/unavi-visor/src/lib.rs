@@ -11,6 +11,7 @@
 
 use unavi_lens::{
     DOCUMENTS,
+    SAFETY,
     SOCIAL,
     TRAVEL,
 };
@@ -23,6 +24,7 @@ use crate::{
         Channel,
         Request,
     },
+    safety::Safety,
     social::Social,
     travel::Travel,
     unavi::vui::api,
@@ -35,6 +37,7 @@ mod holds;
 mod lens;
 mod protocol;
 mod rung;
+mod safety;
 mod slots;
 mod social;
 mod tag;
@@ -48,6 +51,7 @@ struct Script {
     travel:    Travel,
     social:    Social,
     documents: Documents,
+    safety:    Safety,
     holds:     Holds,
     /// Fixed ticks until holds are checked for documents that unloaded.
     sweep_in:  u32,
@@ -65,6 +69,7 @@ impl ScriptBehavior for Script {
             travel:    Travel::new()?,
             social:    Social::new()?,
             documents: Documents::new()?,
+            safety:    Safety::new()?,
             holds:     Holds::default(),
             sweep_in:  SWEEP_TICKS,
         };
@@ -103,6 +108,7 @@ impl ScriptBehavior for Script {
             .fixed_update(self.registry.is_shown(SOCIAL), eye.as_ref());
         self.documents
             .fixed_update(self.registry.is_shown(DOCUMENTS), eye.as_ref());
+        self.safety.fixed_update(self.registry.is_shown(SAFETY));
         api::fixed_update()?;
         Ok(())
     }

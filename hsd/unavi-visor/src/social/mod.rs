@@ -110,14 +110,22 @@ fn plate_lines(plate: &Plate) -> Vec<Line> {
 fn describe(user: &str) -> Plate {
     let profile = perception::profile(user).ok().flatten();
     let rung = perception::rung(user).ok();
-    plate::describe(&Facts {
+    let muted = perception::is_muted(user).unwrap_or(false);
+    let mut plate = plate::describe(&Facts {
         user,
         name: profile.as_ref().and_then(|profile| profile.name.as_deref()),
         description: profile
             .as_ref()
             .and_then(|profile| profile.description.as_deref()),
         rung,
-    })
+    });
+    if muted {
+        plate.kicker = Some(match plate.kicker {
+            Some(k) => format!("{k} · muted"),
+            None => "muted".to_owned(),
+        });
+    }
+    plate
 }
 
 struct Slot {

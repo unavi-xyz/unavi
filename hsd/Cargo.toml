@@ -1,5 +1,3 @@
-cargo-features = ["codegen-backend"]
-
 [workspace]
 members = [
   "example-perf-stress",
@@ -70,12 +68,10 @@ panic         = "abort"
 strip         = true
 
 [profile.dev]
-codegen-backend = "cranelift"
 debug           = "line-tables-only"
 split-debuginfo = "unpacked"
 
 [profile.dev.package."*"]
-codegen-backend = "llvm"
 opt-level       = 1
 
 [profile.test]

@@ -21,10 +21,11 @@ pub fn Cells(progress: Option<f32>) -> Element {
                         Some(n) if i == n => "cell attended",
                         _ => "cell",
                     },
-                    style: if lit.is_none() {
-                        format!("animation-delay: -{}ms;", (CELLS - i) * CHASE_STEP_MS)
-                    } else {
-                        String::new()
+                    style: match lit {
+                        None => {
+                            format!("animation-delay: -{}ms;", (CELLS - i) * CHASE_STEP_MS)
+                        }
+                        Some(_) => String::new(),
                     },
                 }
             }

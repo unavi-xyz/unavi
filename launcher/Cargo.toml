@@ -1,5 +1,3 @@
-cargo-features = ["codegen-backend"]
-
 [workspace]
 resolver = "3"
 
@@ -89,12 +87,10 @@ base64.workspace = true
 
 # Mirrors the root workspace: profiles do not carry across workspaces.
 [profile.dev]
-codegen-backend = "cranelift"
 debug           = "line-tables-only"
 split-debuginfo = "unpacked"
 
 [profile.dev.package."*"]
-codegen-backend = "llvm"
 opt-level       = 1
 
 [profile.release]

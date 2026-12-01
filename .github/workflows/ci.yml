@@ -25,7 +25,6 @@ jobs:
       - uses: DeterminateSystems/determinate-nix-action@v3
         with:
           extra-conf: extra-experimental-features = pipe-operators
-      - uses: DeterminateSystems/magic-nix-cache-action@main
       - run: nix develop .#minimal --command printenv PATH >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@v2
       - run: nix develop .#minimal --command just ci

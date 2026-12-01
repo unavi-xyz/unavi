@@ -82,15 +82,27 @@ impl Workbench {
             Tile::Split(Split {
                 axis:  Axis::Down,
                 parts: vec![
-                    Part { tile: 1, weight: 3 },
-                    Part { tile: 4, weight: 1 },
+                    Part {
+                        tile:   1,
+                        weight: 3,
+                    },
+                    Part {
+                        tile:   4,
+                        weight: 1,
+                    },
                 ],
             }),
             Tile::Split(Split {
                 axis:  Axis::Across,
                 parts: vec![
-                    Part { tile: 2, weight: 2 },
-                    Part { tile: 3, weight: 3 },
+                    Part {
+                        tile:   2,
+                        weight: 2,
+                    },
+                    Part {
+                        tile:   3,
+                        weight: 3,
+                    },
                 ],
             }),
             Tile::Tabs(vec![0]),
@@ -303,6 +315,9 @@ impl ScriptBehavior for Script {
             match event {
                 ToolEvent::Activate(hand) => {
                     self.hand = Some(hand);
+                    if hand == PointerKind::Screen && !self.workbench.docked {
+                        self.workbench.set_docked(true);
+                    }
                     hold_documents_lens(true);
                 }
                 ToolEvent::Deactivate => {

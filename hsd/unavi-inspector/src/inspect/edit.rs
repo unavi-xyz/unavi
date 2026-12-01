@@ -353,6 +353,208 @@ impl Inspection {
         edit.commit()?;
         Ok(())
     }
+
+    #[must_use]
+    pub(super) fn has_body(&self) -> bool {
+        matches!(
+            self.hit_doc.get(self.hit_prim, &PropertyKey::RigidBody),
+            Some(Property::RigidBody(_))
+        )
+    }
+
+    /// Cycles the prim's rigid body kind (`Static` -> `Dynamic` ->
+    /// `Kinematic`), undoably.
+    pub(super) fn cycle_body_kind(&self) -> anyhow::Result<&'static str> {
+        if self.locked() {
+            anyhow::bail!("it is locked");
+        }
+        let Some(Property::RigidBody(body)) =
+            self.hit_doc.get(self.hit_prim, &PropertyKey::RigidBody)
+        else {
+            anyhow::bail!("no rigid body on prim");
+        };
+        let (next_kind, label) = match body.kind {
+            RigidBodyKind::Static => (RigidBodyKind::Dynamic, "Dynamic"),
+            RigidBodyKind::Dynamic => (RigidBodyKind::Kinematic, "Kinematic"),
+            RigidBodyKind::Kinematic => (RigidBodyKind::Static, "Static"),
+        };
+        let edit = Edit::new("Change body kind")?;
+        edit.track(&self.hit_doc, &[(self.hit_prim, PropertyKey::RigidBody)]);
+        self.write(&[Property::RigidBody(RigidBody {
+            kind: next_kind,
+            ..body
+        })])?;
+        edit.commit()?;
+        Ok(label)
+    }
+
+    /// Applies one of the built-in material / procedural shader presets
+    /// undoably.
+    pub(super) fn apply_surface_preset(&self, id: u32) -> anyhow::Result<&'static str> {
+        use crate::wired::{
+            scene::properties::{
+                AlphaMode,
+                Material,
+            },
+            shading::graph::{
+                BinaryOp,
+                BlendMode,
+                CullMode,
+                ExtractOp,
+                GraphValue,
+                LerpOp,
+                LitOutput,
+                Node,
+                Port,
+                ShaderGraph,
+                SurfaceGraph,
+                SurfaceOutput,
+                set_graph,
+            },
+        };
+
+        if self.locked() {
+            anyhow::bail!("it is locked");
+        }
+        let base = match self.hit_doc.get(self.hit_prim, &PropertyKey::Material) {
+            Some(Property::Material(m)) => m
+                .base_color
+                .unwrap_or(wired_guest::math::Color::rgb(0.86, 0.87, 0.90)),
+            _ => wired_guest::math::Color::rgb(0.86, 0.87, 0.90),
+        };
+
+        let (label, material, graph) = match id {
+            row::MAT_STONE => (
+                "Matte Stone",
+                Material {
+                    base_color: Some(wired_guest::math::Color::rgb(base.r, base.g, base.b)),
+                    metallic: Some(0.05),
+                    roughness: Some(0.88),
+                    ..Material::default()
+                },
+                None,
+            ),
+            row::MAT_GLASS => (
+                "Frosted Glass",
+                Material {
+                    base_color: Some(wired_guest::math::Color::rgba(base.r, base.g, base.b, 0.42)),
+                    metallic: Some(0.0),
+                    roughness: Some(0.12),
+                    alpha_mode: Some(AlphaMode::Blend),
+                    double_sided: Some(true),
+                    ..Material::default()
+                },
+                None,
+            ),
+            row::MAT_METAL => (
+                "Brushed Metal",
+                Material {
+                    base_color: Some(wired_guest::math::Color::rgb(base.r, base.g, base.b)),
+                    metallic: Some(0.88),
+                    roughness: Some(0.28),
+                    ..Material::default()
+                },
+                None,
+            ),
+            row::MAT_ACCENT => (
+                "Emissive Accent",
+                Material {
+                    base_color: Some(wired_guest::math::Color::rgb(base.r, base.g, base.b)),
+                    emissive: Some(wired_guest::math::Color::rgb(
+                        base.r * 1.4,
+                        base.g * 1.4,
+                        base.b * 1.4,
+                    )),
+                    metallic: Some(0.05),
+                    roughness: Some(0.35),
+                    ..Material::default()
+                },
+                None,
+            ),
+            row::MAT_CHECKER => {
+                let dark =
+                    wired_guest::math::Color::rgb(base.r * 0.76, base.g * 0.76, base.b * 0.76);
+                let g = ShaderGraph {
+                    public_inputs: vec![GraphValue::Color(base), GraphValue::Color(dark)],
+                    surface:       SurfaceGraph {
+                        nodes:        vec![
+                            Node::WorldPosition,
+                            Node::Mul(BinaryOp {
+                                a: Port::Node(0),
+                                b: Port::Const(GraphValue::Float(2.0)),
+                            }),
+                            Node::Floor(Port::Node(1)),
+                            Node::Extract(ExtractOp {
+                                v:       Port::Node(2),
+                                channel: 0,
+                            }),
+                            Node::Extract(ExtractOp {
+                                v:       Port::Node(2),
+                                channel: 1,
+                            }),
+                            Node::Extract(ExtractOp {
+                                v:       Port::Node(2),
+                                channel: 2,
+                            }),
+                            Node::Add(BinaryOp {
+                                a: Port::Node(3),
+                                b: Port::Node(4),
+                            }),
+                            Node::Add(BinaryOp {
+                                a: Port::Node(6),
+                                b: Port::Node(5),
+                            }),
+                            Node::Abs(Port::Node(7)),
+                            Node::Modulo(BinaryOp {
+                                a: Port::Node(8),
+                                b: Port::Const(GraphValue::Float(2.0)),
+                            }),
+                            Node::Lerp(LerpOp {
+                                a: Port::Input(0),
+                                b: Port::Input(1),
+                                t: Port::Node(9),
+                            }),
+                        ],
+                        output:       SurfaceOutput::Lit(LitOutput {
+                            base_color:            Some(Port::Node(10)),
+                            emissive:              None,
+                            metallic:              Some(Port::Const(GraphValue::Float(0.05))),
+                            roughness:             Some(Port::Const(GraphValue::Float(0.72))),
+                            normal:                None,
+                            alpha:                 None,
+                            alpha_clip_threshold:  None,
+                            specular_transmission: None,
+                            diffuse_transmission:  None,
+                            thickness:             None,
+                            ior:                   None,
+                        }),
+                        blend:        BlendMode::Opaque,
+                        cull:         CullMode::Back,
+                        cast_shadows: true,
+                    },
+                    displacement:  None,
+                };
+                (
+                    "Checker Grid",
+                    Material {
+                        base_color: Some(base),
+                        metallic: Some(0.05),
+                        roughness: Some(0.72),
+                        ..Material::default()
+                    },
+                    Some(g),
+                )
+            }
+            _ => anyhow::bail!("unknown surface preset"),
+        };
+
+        let edit = Edit::new(&format!("Surface: {label}"))?;
+        edit.track(&self.hit_doc, &[(self.hit_prim, PropertyKey::Material)]);
+        let layer = self.write(&[Property::Material(material)])?;
+        let _ = set_graph(&self.hit_doc, self.hit_prim, layer, graph.as_ref());
+        edit.commit()?;
+        Ok(label)
+    }
 }
 
 #[cfg(test)]

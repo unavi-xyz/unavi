@@ -47,6 +47,8 @@ mod block {
     pub const HIERARCHY: u32 = 5;
     pub const LAYERS: u32 = 6;
     pub const ACTIONS: u32 = 7;
+    pub const SURFACE_HEADING: u32 = 8;
+    pub const SURFACE_BAR: u32 = 9;
 }
 
 /// Lines a tree shows before it scrolls.
@@ -151,6 +153,14 @@ impl Inspection {
                 kind:   BlockKind::Form(form),
             });
         }
+        if self.hit_doc.may_write() && !self.locked() {
+            blocks.push(heading(block::SURFACE_HEADING, "Surface"));
+            blocks.push(Block {
+                id:     block::SURFACE_BAR,
+                height: BlockHeight::Lines(1),
+                kind:   BlockKind::Bar(self.surface_presets()),
+            });
+        }
         let components = self.components();
         if !components.is_empty() {
             blocks.push(heading(block::COMPONENTS_HEADING, "Components"));
@@ -173,7 +183,7 @@ impl Inspection {
             BlockKind::Table,
         );
         pane.set_blocks(&[Block {
-            id:     block::LAYERS,
+            id: block::LAYERS,
             height: BlockHeight::Share,
             kind,
         }])
@@ -281,6 +291,28 @@ impl Inspection {
             }
         }
         nodes
+    }
+
+    /// One-step material and procedural shader presets.
+    fn surface_presets(&self) -> Vec<BarItem> {
+        let item = |id, label: &str| BarItem {
+            id,
+            control: Control::Action(ActionControl {
+                label:   label.to_owned(),
+                primary: false,
+            }),
+        };
+        let mut items = vec![
+            item(row::MAT_STONE, "Stone"),
+            item(row::MAT_GLASS, "Glass"),
+            item(row::MAT_METAL, "Metal"),
+            item(row::MAT_ACCENT, "Glow"),
+            item(row::MAT_CHECKER, "Checker"),
+        ];
+        if self.has_body() {
+            items.push(item(row::CYCLE_BODY, "Body"));
+        }
+        items
     }
 
     /// What can be done to the prim.

@@ -51,6 +51,12 @@ mod row {
     pub const POSITION_Z: u32 = 12;
     pub const TURN: u32 = 13;
     pub const SCALE: u32 = 14;
+    pub const MAT_STONE: u32 = 30;
+    pub const MAT_GLASS: u32 = 31;
+    pub const MAT_METAL: u32 = 32;
+    pub const MAT_ACCENT: u32 = 33;
+    pub const MAT_CHECKER: u32 = 34;
+    pub const CYCLE_BODY: u32 = 35;
     pub const DELETE: u32 = 48;
     pub const MAKE_LOCAL: u32 = 49;
     pub const CLOSE: u32 = 50;
@@ -180,6 +186,22 @@ impl Inspection {
         match *event {
             PaneEvent::Pressed(row::CLOSE) => return Asked::Close,
             PaneEvent::Pressed(row::TOGGLE_DOCK) => return Asked::ToggleDock,
+            PaneEvent::Pressed(id @ row::MAT_STONE..=row::MAT_CHECKER) => {
+                match self.apply_surface_preset(id) {
+                    Ok(name) => notify(&format!("Surface: {name}")),
+                    Err(err) => {
+                        eprintln!("inspector: surface preset: {err}");
+                        notify("Could not assign surface");
+                    }
+                }
+            }
+            PaneEvent::Pressed(row::CYCLE_BODY) => match self.cycle_body_kind() {
+                Ok(name) => notify(&format!("Body: {name}")),
+                Err(err) => {
+                    eprintln!("inspector: body kind: {err}");
+                    notify("Could not change body");
+                }
+            },
             PaneEvent::Pressed(row::DELETE) => {
                 match self.delete() {
                     Ok(()) => notify("Deleted"),

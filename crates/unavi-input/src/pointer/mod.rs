@@ -253,10 +253,9 @@ pub fn relay_presses(
         let allow_press = kind != PointerKind::Screen || screen_locked;
         let trigger = Action::Trigger(kind);
         let grip = Action::Grip(kind);
-        if ![trigger, grip]
-            .into_iter()
-            .any(|action| (allow_press && state.just_pressed(action)) || state.just_released(action))
-        {
+        if ![trigger, grip].into_iter().any(|action| {
+            (allow_press && state.just_pressed(action)) || state.just_released(action)
+        }) {
             continue;
         }
 

@@ -20,6 +20,7 @@ pub mod crosshair;
 pub mod cursor_lock;
 pub mod pointer;
 pub mod source;
+pub mod vr_pointer;
 
 /// Reads every bound source into [`action::ActionState`] and turns what that
 /// says into pointer presses, before anything picks with them.
@@ -60,7 +61,11 @@ impl Plugin for InputPlugin {
             .add_message::<pointer::GripReleased>()
             .init_state::<cursor_lock::CursorGrabState>()
             .add_observer(pointer::attach_pointers)
-            .add_systems(Startup, crosshair::spawn_crosshair)
+            .add_observer(vr_pointer::attach_vr_pointer_visuals)
+            .add_systems(
+                Startup,
+                (crosshair::spawn_crosshair, vr_pointer::init_vr_pointer_assets),
+            )
             // Before `ProcessInput`, not merely before `Backend`: that is where
             // Bevy folds `PointerInput` into `PointerPress`, so a press written
             // after it lands a frame late.
@@ -101,6 +106,7 @@ impl Plugin for InputPlugin {
                     crosshair::set_crosshair_mode,
                     crosshair::show_crosshair,
                     crosshair::apply_crosshair_mode,
+                    vr_pointer::update_vr_pointer_visuals,
                     cursor_lock::cursor_grab,
                 ),
             );

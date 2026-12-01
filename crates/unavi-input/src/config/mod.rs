@@ -41,6 +41,11 @@ pub struct Tuning {
     pub smooth_turn_degrees_per_second: f32,
     /// Stick travel that turns the VR view.
     pub turn_threshold:                 f32,
+    /// Peripheral comfort vignette during VR snap-turn, smooth-turn, and
+    /// teleport.
+    pub comfort_vignette:               bool,
+    /// Enables push-forward parabolic teleport on the right VR thumbstick.
+    pub teleport_enabled:               bool,
 }
 
 impl Tuning {
@@ -120,6 +125,8 @@ impl Default for Tuning {
             snap_turn_degrees:              30.0,
             smooth_turn_degrees_per_second: 120.0,
             turn_threshold:                 0.7,
+            comfort_vignette:               true,
+            teleport_enabled:               true,
         }
     }
 }

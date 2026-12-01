@@ -36,6 +36,7 @@ use crate::{
     },
 };
 
+pub mod author_cam;
 pub mod grounded;
 pub mod teleport;
 #[cfg(not(target_family = "wasm"))] pub mod xr;
@@ -187,6 +188,7 @@ pub fn apply_body_input(
     input_config: Res<InputConfig>,
     time: Res<Time>,
     xr: Res<InputMode>,
+    desktop_mode: Res<author_cam::DesktopMovementMode>,
     mut rigs: Query<
         (
             &Transform,
@@ -197,6 +199,9 @@ pub fn apply_body_input(
         With<AgentRig>,
     >,
 ) {
+    if !xr.is_xr() && *desktop_mode != author_cam::DesktopMovementMode::Walk {
+        return;
+    }
     let alpha = smoothing_alpha(time.delta_secs(), MOVE_SMOOTHING_TAU);
 
     let raw = if claims.is_claimed(PointerKind::LeftHand, Control::Stick) {

@@ -41,6 +41,14 @@ pub struct AgentPlugin;
 impl Plugin for AgentPlugin {
     fn build(&self, app: &mut App) {
         let xr_active = |mode: Res<InputMode>| mode.is_xr();
+        let desktop_walk =
+            |xr: Res<InputMode>, mode: Res<movement::author_cam::DesktopMovementMode>| {
+                !xr.is_xr() && *mode == movement::author_cam::DesktopMovementMode::Walk
+            };
+        let desktop_not_orbit =
+            |xr: Res<InputMode>, mode: Res<movement::author_cam::DesktopMovementMode>| {
+                !xr.is_xr() && *mode != movement::author_cam::DesktopMovementMode::Orbit
+            };
 
         app.add_plugins((
             #[cfg(not(target_family = "wasm"))]
@@ -50,15 +58,22 @@ impl Plugin for AgentPlugin {
         ))
         .init_resource::<InputMode>()
         .init_resource::<Claims>()
+        .init_resource::<movement::author_cam::DesktopMovementMode>()
+        .init_resource::<movement::author_cam::OrbitState>()
         .add_observer(movement::teleport::handle_agent_teleport)
         .add_observer(local_agent::spawn_local_agent)
+        .add_systems(Startup, movement::author_cam::spawn_mode_badge)
         .add_systems(
             Update,
             (
+                movement::author_cam::toggle_desktop_mode,
+                movement::author_cam::update_mode_badge,
                 fit::fit_rig_to_avatar,
                 movement::apply_head_input
-                    .run_if(in_state(CursorGrabState::Locked).and_then(not(xr_active))),
-                movement::follow_animated_head.run_if(not(xr_active)),
+                    .run_if(in_state(CursorGrabState::Locked).and_then(desktop_not_orbit)),
+                movement::follow_animated_head.run_if(desktop_walk),
+                movement::author_cam::apply_fly_noclip_movement.run_if(not(xr_active)),
+                movement::author_cam::apply_orbit_camera.run_if(not(xr_active)),
                 bones::apply_head_tracking,
             )
                 .chain()
@@ -81,13 +96,26 @@ impl Plugin for AgentPlugin {
         {
             app.init_resource::<movement::xr::HmdWorldPose>()
                 .init_resource::<movement::xr::SnapTurnReady>()
-                .add_systems(Startup, movement::xr::spawn_hmd_tracker.run_if(xr_active))
+                .init_resource::<movement::xr::ComfortVignette>()
+                .init_resource::<movement::xr::XrTeleportState>()
+                .add_systems(
+                    Startup,
+                    (
+                        movement::xr::spawn_hmd_tracker,
+                        movement::xr::init_vignette_assets,
+                        movement::xr::spawn_teleport_visuals,
+                    )
+                        .run_if(xr_active),
+                )
                 .add_systems(
                     Update,
                     (
+                        movement::xr::attach_xr_vignette,
                         movement::xr::update_hmd_world_pose,
                         movement::xr::sync_stage_to_body,
                         movement::xr::apply_xr_turn,
+                        movement::xr::update_xr_teleport,
+                        movement::xr::update_comfort_vignette,
                         movement::xr::update_movement_yaw,
                         movement::xr::update_xr_head_tracking,
                     )

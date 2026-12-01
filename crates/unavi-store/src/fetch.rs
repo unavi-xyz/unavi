@@ -171,9 +171,11 @@ impl Fetchers {
             cx,
             shared: Arc::clone(&shared),
             entries: scan.entries,
-            bytes: scan.bytes,
+            charges: Charges {
+                total:   scan.bytes,
+                pending: HashMap::new(),
+            },
             queue: VecDeque::new(),
-            pending: HashMap::new(),
             missing: HashMap::new(),
             awaiting_ready: false,
             last_recount: None,
@@ -214,6 +216,7 @@ struct Fetch {
     providers: Vec<EndpointId>,
 }
 
+#[derive(Clone, Copy, Debug)]
 enum Outcome {
     Complete,
     /// Ended short of complete: the content is longer than its entry claims,
@@ -222,22 +225,79 @@ enum Outcome {
     Failed,
 }
 
+impl Outcome {
+    /// Whether the content is on disk once this outcome has settled. A refused
+    /// fetch is exactly the case where what the provider had is not what the
+    /// entry asked for, so its reservation has to come back.
+    const fn keeps_content(self) -> bool {
+        matches!(self, Self::Complete)
+    }
+}
+
 struct Job {
     ns:             NamespaceId,
     cx:             Context,
     shared:         Arc<Shared>,
     /// Keys at the last count plus remote inserts since: an upper bound.
     entries:        u64,
-    /// Content on disk plus what queued and in-flight fetches may add.
-    bytes:          u64,
+    charges:        Charges,
     queue:          VecDeque<Fetch>,
-    /// Queued and in-flight fetches, with the bytes each reserved.
-    pending:        HashMap<Hash, u64>,
     missing:        HashMap<Hash, u64>,
     /// Set by a finished sync, cleared once its fetches drain.
     awaiting_ready: bool,
     last_recount:   Option<Instant>,
     warned_full:    bool,
+}
+
+/// What the document holds, and what in-flight fetches may still add.
+///
+/// `total` is content on disk plus every outstanding reservation. A fetch that
+/// ends without the content must release its reservation, or the document
+/// refuses new content against a budget it never spent.
+#[derive(Debug, Default)]
+struct Charges {
+    total:   u64,
+    /// Queued and in-flight fetches, with the bytes each reserved.
+    pending: HashMap<Hash, u64>,
+}
+
+impl Charges {
+    const fn total(&self) -> u64 {
+        self.total
+    }
+
+    fn is_pending(&self, hash: Hash) -> bool {
+        self.pending.contains_key(&hash)
+    }
+
+    /// Reserves `len` for `hash`. `false` when it is already reserved.
+    fn reserve(&mut self, hash: Hash, len: u64) -> bool {
+        if self.pending.contains_key(&hash) {
+            return false;
+        }
+
+        self.total += len;
+        self.pending.insert(hash, len);
+        true
+    }
+
+    /// Settles `hash`'s reservation, giving the bytes back unless the content
+    /// is now on disk. `None` when nothing was reserved for it.
+    fn settle(&mut self, hash: Hash, kept: bool) -> Option<u64> {
+        let len = self.pending.remove(&hash)?;
+
+        if !kept {
+            self.total = self.total.saturating_sub(len);
+        }
+
+        Some(len)
+    }
+
+    /// Replaces the count with a fresh measurement, keeping reservations that
+    /// have not settled yet.
+    fn remeasure(&mut self, on_disk: u64) {
+        self.total = on_disk + self.pending.values().sum::<u64>();
+    }
 }
 
 impl Job {
@@ -319,32 +379,32 @@ impl Job {
     }
 
     fn on_fetched(&mut self, hash: Hash, len: u64, outcome: Outcome) {
-        self.pending.remove(&hash);
+        let settled = self.charges.settle(hash, outcome.keeps_content());
+
         match outcome {
             Outcome::Complete => self.shared.publish(&LiveEvent::ContentReady { hash }),
             Outcome::Refused => {
                 tracing::warn!(ns = %self.ns, %hash, len, "content stopped short of its entry's length; it stays absent");
             }
             Outcome::Failed => {
-                self.bytes = self.bytes.saturating_sub(len);
                 if self.missing.len() < MAX_MISSING {
-                    self.missing.insert(hash, len);
+                    self.missing.insert(hash, settled.unwrap_or(len));
                 }
             }
         }
     }
 
     async fn want(&mut self, hash: Hash, len: u64, from: Option<EndpointId>) {
-        if len == 0 || self.pending.contains_key(&hash) {
+        if len == 0 || self.charges.is_pending(hash) {
             return;
         }
         if len > MAX_ENTRY_BYTES {
             tracing::debug!(ns = %self.ns, %hash, len, "entry is over the size cap; not fetching it");
             return;
         }
-        if self.bytes + len > MAX_DOC_BYTES {
+        if self.charges.total() + len > MAX_DOC_BYTES {
             self.recount().await;
-            if self.bytes + len > MAX_DOC_BYTES {
+            if self.charges.total() + len > MAX_DOC_BYTES {
                 if !self.warned_full {
                     self.warned_full = true;
                     tracing::warn!(ns = %self.ns, cap = MAX_DOC_BYTES, "document is over its byte budget; fetching no more of it");
@@ -366,8 +426,7 @@ impl Job {
             return;
         }
 
-        self.bytes += len;
-        self.pending.insert(hash, len);
+        self.charges.reserve(hash, len);
         self.queue.push_back(Fetch {
             hash,
             len,
@@ -397,9 +456,8 @@ impl Job {
 
         match self.measure().await {
             Ok((entries, bytes)) => {
-                let reserved = self.pending.values().sum::<u64>();
                 self.entries = entries;
-                self.bytes = bytes + reserved;
+                self.charges.remeasure(bytes);
                 Some(entries)
             }
             Err(err) => {
@@ -479,4 +537,72 @@ async fn fetch_one(cx: Context, fetch: Fetch) -> (Hash, u64, Outcome) {
     };
 
     (fetch.hash, fetch.len, outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hash(seed: u8) -> Hash {
+        Hash::new([seed])
+    }
+
+    #[test]
+    fn only_a_complete_fetch_keeps_its_bytes() {
+        assert!(Outcome::Complete.keeps_content());
+        assert!(
+            !Outcome::Refused.keeps_content(),
+            "a provider that stopped short left nothing on disk to charge for"
+        );
+        assert!(!Outcome::Failed.keeps_content());
+    }
+
+    /// A reservation the content did not arrive for is given back; one it did
+    /// arrive for stays, because the content is on disk now.
+    #[test]
+    fn settling_a_reservation_charges_only_what_was_kept() {
+        for (kept, expected) in [(true, 150), (false, 50)] {
+            let mut charges = Charges {
+                total:   50,
+                pending: HashMap::new(),
+            };
+            assert!(charges.reserve(hash(1), 100));
+
+            assert_eq!(charges.settle(hash(1), kept), Some(100));
+
+            assert_eq!(charges.total(), expected, "kept: {kept}");
+            assert!(!charges.is_pending(hash(1)));
+        }
+    }
+
+    #[test]
+    fn a_hash_is_reserved_once() {
+        let mut charges = Charges::default();
+
+        assert!(charges.reserve(hash(1), 100));
+        assert!(!charges.reserve(hash(1), 100));
+        assert_eq!(charges.total(), 100);
+
+        charges.settle(hash(1), true).expect("settled");
+        assert_eq!(charges.settle(hash(1), true), None, "a hash settles once");
+    }
+
+    #[test]
+    fn a_measurement_keeps_what_is_still_in_flight() {
+        let mut charges = Charges::default();
+        charges.reserve(hash(1), 100);
+        charges.reserve(hash(2), 200);
+
+        charges.remeasure(1_000);
+
+        assert_eq!(charges.total(), 1_300);
+    }
+
+    #[test]
+    fn settling_an_unknown_hash_reserves_nothing() {
+        let mut charges = Charges::default();
+
+        assert_eq!(charges.settle(hash(9), false), None);
+        assert_eq!(charges.total(), 0);
+    }
 }

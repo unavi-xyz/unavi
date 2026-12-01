@@ -664,6 +664,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "unavi-wire"
+version = "0.0.17"
+dependencies = [
+ "anyhow",
+ "glam",
+ "postcard",
+ "serde",
+ "wired-guest",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"

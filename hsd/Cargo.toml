@@ -20,6 +20,7 @@ members = [
   "unavi-tool",
   "unavi-visor",
   "unavi-vui",
+  "unavi-wire",
   "wired-guest",
   "wired-state-macro",
 ]

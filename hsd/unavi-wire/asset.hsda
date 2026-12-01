@@ -1,0 +1,11 @@
+(
+    prims: [
+        (
+            attributes: (
+                name: "wire",
+                script: "./Cargo.toml",
+            ),
+            children: [],
+        ),
+    ],
+)

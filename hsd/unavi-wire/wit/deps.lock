@@ -1,0 +1,74 @@
+[unavi-author]
+path = "../../unavi-author/wit"
+sha256 = "59b2b8997b277b179d1976d358dfdcebf7a7a68cd1ac76b45bdacd94ba108118"
+sha512 = "f7f78d920db394327f3b619f89bebc4f75b17512667f0b0c0bc7fb971fee9e28e00a589e9cdedca12565b5f9ced5de96c5c02b6ba85e3e23f3573ea74c21a495"
+
+[unavi-shapes]
+path = "../../unavi-shapes/wit"
+sha256 = "f5a29e24b51b0c86af0995388cf56b52607f2b0c3e10361637c0d7e1997742c7"
+sha512 = "d12eb7606eea0fd68e9c447f0e2b26fbf30f6517974600b1cbff6ee96b9d35833c8eb6fca704fda4a1c2d5e616a2d1af6f32e6c7f68ba7803abd46a0b6ea214a"
+
+[unavi-tool]
+path = "../../unavi-tool/wit"
+sha256 = "9dbc251a8fd5ea78ee485760b30b6434af2db6ea8ef6bc1b42990c22ca06f739"
+sha512 = "a3bc63e91243a31df881e4d7b70c4b77708747e070a7058b2529d1e0cdf40498a54ee89e83ee70537b0c9ba296007cbfdc4b529b6e7360c9310f4157cfdf3b50"
+
+[wired-agent]
+path = "../../../protocol/wit/wired-agent"
+sha256 = "ae40194be5d12570f4ed745cbf07efb2cfbbc9e1f28c345b3b5646fefe7358cf"
+sha512 = "139f09901e01f39c2130a00008c4f3c8451869df97e35aaed52ebbbcb4617123c51c797cb969a34fa1fadfe4fcc9509a05c6f05f9ae9240b1ad78de352ce8405"
+
+[wired-core]
+path = "../../../protocol/wit/wired-core"
+sha256 = "6d3d285acf50d587b476f7393999164b67a752c8bdd05a77e4b9eb8b63a4956a"
+sha512 = "9e486cd5b7f1515f4946971983b06cf89b5e05a0ddec430d39a2e5bad11eb6b702d7f49863c2c9a4983cfc4d1afd134e8f489aeb98882a750f464161d2a694f4"
+
+[wired-event]
+path = "../../../protocol/wit/wired-event"
+sha256 = "fae8b3e2525764a001f991bed88794751aa93c0b5467cbac83557d6cd6a3731c"
+sha512 = "5549e6e9d28c5f0346433993ce0dae65415287a39f24692958f4195a452a664bf55030ee1a29ca61831c73cbd0feba4a842e8fe8f964fc4e4cc7629ded27c061"
+
+[wired-input]
+path = "../../../protocol/wit/wired-input"
+sha256 = "3e82fbdfea12f7bcffff520cad8c6cf9049f0c724487df51f990108751dce232"
+sha512 = "f4f276bf227575b945979c1abd91f4379b1bedcc35f9b501d901a0f7e0854f876b7ca1aa674bee756fbacd28f8e19af43285a3cda6aa5a1cc849596ff21ac760"
+
+[wired-peer]
+path = "../../../protocol/wit/wired-peer"
+sha256 = "ebdad82e0c1c88a1b5a81d127ec1fa45060576cf2c46363fef1f133e19e1e354"
+sha512 = "b9fe1c239e985dca25cd96b9e7f011d0c5760faa28bbe5d94142b44a8c16ca4462c80997ba506a2063c472dd48ae5f3ade815f9f29c8369db6ad6e49fbc04281"
+
+[wired-perception]
+path = "../../../protocol/wit/wired-perception"
+sha256 = "abfa5c6850546e77ba2e92136323135f4425b4f6cd31220cc2978d53f2714f01"
+sha512 = "79e4e29a0c525e7003f3e43dac5ade10ccc84c1deee85b0a85077ea2bdda2602416c9b16d815f0552957a2f12afd2c0a3e7dc3e93b93644d5f35c2f91f77d493"
+
+[wired-physics]
+path = "../../../protocol/wit/wired-physics"
+sha256 = "62d6ff71aea5a17d9d7d5a24ee69146793b3ee227b2400cb4372b1b6e1c3db23"
+sha512 = "8044003eca176199c5f53d9feb6a883392669a13f8f84fbb05dd034dcc0a006a27572f5fc66a730c60f484d2b4537cdd7eb21fcb6764bcf7657d6f7c3b1ae47e"
+
+[wired-portal]
+path = "../../../protocol/wit/wired-portal"
+sha256 = "740d135a803bb898eab9bdcf18f2b875f4f2111fcfd5511f40bb9ffb7ea7b184"
+sha512 = "45eee87196a2502c8639a2c630ebdc065d7bc43e3de72c809a24a6a2d0ab561e0fc1c5f05c486cf45907ac4b4db73f708eca25cee79c88edd6a94a01e98aead0"
+
+[wired-prelude]
+path = "../../../protocol/wit/wired-prelude"
+sha256 = "4b1025ce5642dcabe9cea8282e1d09c07b7dccec0d21224c679e0f800003d146"
+sha512 = "ac66ca267823710afccc9d130fc5c018f0ae5758f85611e159a543b6ed90fe21fc49ea03080c6657b02ab3e4206f64bdd7f20739746c5dbe19d4a1b6ce75f85d"
+
+[wired-scene]
+path = "../../../protocol/wit/wired-scene"
+sha256 = "2ac396642be9cf1c1df8d0917e251129b91f80c789665b463edbd08249dbe28e"
+sha512 = "f079d6e3eeee90fe34a7741dc2a8f41fec4cd85379c319925a8413d585eed7501d551b5dd665526ed74f42ced218400aed417951d6c244bcf8792bad01c96075"
+
+[wired-script]
+path = "../../../protocol/wit/wired-script"
+sha256 = "002f460e7802b95ba7d645b0f5c38197b036023f7a510ff6be15b90853aedc88"
+sha512 = "5ca6fc13ed72af24005f4ecff689f485a82952eff2f1b7f4d96b6a8639e6060f29dba0f71c46d626d50a0b53700d4c22733ce1ae16180f92d595f76f788acf1f"
+
+[wired-shading]
+path = "../../../protocol/wit/wired-shading"
+sha256 = "08f324709703aae413e3f9060412d065ecb419f07821ff053bb7b3467476feec"
+sha512 = "db5136fe52eadffb5081fcb0471cde8fd7a227f932005ed23dd6720b7d6d52bb4f05d1c77e71412f174539ab790fe6159eaa20edbd816801fff779d86490bbcc"

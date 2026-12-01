@@ -1,0 +1,8 @@
+package unavi:wire;
+
+world guest {
+  import unavi:author/api;
+  import unavi:shapes/api;
+  import unavi:tool/api;
+  include wired:prelude/script;
+}

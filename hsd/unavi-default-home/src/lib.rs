@@ -4,6 +4,7 @@
 
 mod ground;
 mod horizon;
+mod onboarding;
 mod thing;
 
 use crate::wired::scene::document::script_document;
@@ -19,6 +20,7 @@ impl ScriptBehavior for Script {
 
         ground::build(&doc, id)?;
         thing::build(&doc, id)?;
+        onboarding::build(&doc)?;
 
         println!("Welcome home! =)");
 

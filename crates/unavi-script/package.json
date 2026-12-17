@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@bytecodealliance/jco": "^1.39.0",
+    "@bytecodealliance/jco": "^1.43.0",
     "@bytecodealliance/preview2-shim": "^0.30.0"
   },
   "devDependencies": {

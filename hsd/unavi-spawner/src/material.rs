@@ -73,6 +73,7 @@ impl Preset {
             Self::Accent => 4,
             Self::Checker => 5,
         };
+        #[expect(clippy::cast_possible_wrap, reason = "ALL holds six presets")]
         let n = Self::ALL.len() as isize;
         let next = ((idx as isize + delta).rem_euclid(n)) as usize;
         Self::ALL[next]

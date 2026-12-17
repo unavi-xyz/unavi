@@ -1,5 +1,5 @@
 //! In-world Peer Safety Station: mute, trust, or block nearby and known peers
-//! directly in spatial VUI so VR users never depend on 2D desktop DevTools.
+//! directly in spatial VUI so VR users never depend on 2D desktop `DevTools`.
 
 use std::collections::BTreeMap;
 
@@ -243,6 +243,10 @@ impl Safety {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat pass that lays out the whole pane"
+    )]
     fn fill(&self) {
         let _ = self.people_pane.set_title("People & Safety");
         let _ = self

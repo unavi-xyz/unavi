@@ -135,13 +135,13 @@ pub fn update_portal_params(
         };
         let next = PortalParams {
             world_from_portal: transform.to_matrix(),
-            rim_color:         hue.map_or(PortalHue::NEUTRAL, |h| h.0).to_vec4(),
-            ring:              ring.map_or(Vec4::ZERO, |r| r.point.extend(r.start).extend(1.0)),
-            half_size:         Vec2::new(size.width / 2.0, size.height / 2.0),
-            mode:              visual.mode(),
+            rim_color: hue.map_or(PortalHue::NEUTRAL, |h| h.0).to_vec4(),
+            ring: ring.map_or(Vec4::ZERO, |r| r.point.extend(r.start).extend(1.0)),
+            half_size: Vec2::new(size.width / 2.0, size.height / 2.0),
+            mode: visual.mode(),
             prev_mode,
             blend,
-            parallax:          u32::from(current.still_distance.is_some()),
+            parallax: u32::from(current.still_distance.is_some()),
         };
         let clear_live = blend >= 1.0 && *visual != PortalVisual::Live && current.live.is_some();
         // Skip the no-op `get_mut`: it flags the asset as modified and forces a

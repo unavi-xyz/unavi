@@ -221,27 +221,27 @@ impl Content {
 /// A panel drawing one surface's worth of motes: an orbit navigable into a
 /// tree, or a grid that files what is dropped on it.
 pub struct Panel {
-    content:  Content,
-    surface:  Surface,
-    bodies:   Bodies,
-    site:     Site,
-    casting:  Option<Casting>,
-    mount:    Mount,
+    content:       Content,
+    surface:       Surface,
+    bodies:        Bodies,
+    site:          Site,
+    casting:       Option<Casting>,
+    mount:         Mount,
     /// Most motes an orbit level draws on one page. Not the slot budget of
     /// the surface, which a grid level needs more of.
-    capacity: usize,
+    capacity:      usize,
     /// The pressed mote's depth along the view ray, standing in for a tracked
     /// hand on desktop.
-    depth:    Option<f32>,
+    depth:         Option<f32>,
     /// The slot the engine's grab is carrying. Its transform belongs to the
     /// solver until it comes back.
-    held:     Option<usize>,
+    held:          Option<usize>,
     /// The mote the grasp took hold of. Slots are positions, and the content
     /// under one can change mid-grasp.
-    grasped:  Option<Mote>,
+    grasped:       Option<Mote>,
     /// Last page reported, so a turn is announced once rather than every
     /// frame.
-    paged:    Option<usize>,
+    paged:         Option<usize>,
     /// The text an orbit was asked to show at its centre, set in dots. Kept
     /// while a nested level hides it, so it is there again on the way back.
     readout:       Option<Rc<Glyph>>,
@@ -433,7 +433,8 @@ impl Panel {
         self.content.at(index)
     }
 
-    /// Whether a mote is in hand, the hub is being dragged, or a cast is filling.
+    /// Whether a mote is in hand, the hub is being dragged, or a cast is
+    /// filling.
     pub const fn is_held(&self) -> bool {
         self.surface.is_seized() || self.casting.is_some() || self.repositioning.is_some()
     }

@@ -120,10 +120,11 @@ fn describe(user: &str) -> Plate {
         rung,
     });
     if muted {
-        plate.kicker = Some(match plate.kicker {
-            Some(k) => format!("{k} · muted"),
-            None => "muted".to_owned(),
-        });
+        plate.kicker = Some(
+            plate
+                .kicker
+                .map_or_else(|| "muted".to_owned(), |k| format!("{k} · muted")),
+        );
     }
     plate
 }

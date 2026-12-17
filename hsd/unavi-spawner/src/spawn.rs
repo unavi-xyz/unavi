@@ -106,7 +106,7 @@ impl BoxDrag {
         let (pt, dist) = hit_or_reach(aim, REACH);
         let start = if snap { snap_vec(pt) } else { pt };
         let ghost_doc = make_ghost(color).ok();
-        let mut drag = Self {
+        let drag = Self {
             start,
             end: start,
             dist,
@@ -144,7 +144,7 @@ impl BoxDrag {
         Some((center, size))
     }
 
-    fn sync_ghost(&mut self) {
+    fn sync_ghost(&self) {
         let Some((doc, prim)) = &self.ghost_doc else {
             return;
         };
@@ -233,16 +233,16 @@ fn spawn_shaped_box(center: Vec3, size: Vec3, color: Color, preset: Preset) -> a
             .offset_to(&space)
             .ok_or_else(|| anyhow::anyhow!("the space is not placed"))?
             .inverse();
-        let site = space.create_prim(Layer::Local, None)?;
+        let prim = space.create_prim(Layer::Local, None)?;
         space
             .local()
-            .set(site, Property::Name("box".to_owned()))
-            .set(site, Property::Reference(box_doc.id()))
-            .set(site, Property::Transform(to_space * pose))
+            .set(prim, Property::Name("box".to_owned()))
+            .set(prim, Property::Reference(box_doc.id()))
+            .set(prim, Property::Transform(to_space * pose))
             .flush()?;
 
         let edit = Edit::new("Shape box")?;
-        edit.track_creation(&space, site)?;
+        edit.track_creation(&space, prim)?;
         edit.commit()?;
         return Ok(());
     }

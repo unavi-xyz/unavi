@@ -390,6 +390,7 @@ impl Inspection {
 
     /// Applies one of the built-in material / procedural shader presets
     /// undoably.
+    #[expect(clippy::too_many_lines, reason = "one arm per preset, not logic")]
     pub(super) fn apply_surface_preset(&self, id: u32) -> anyhow::Result<&'static str> {
         use crate::wired::{
             scene::properties::{

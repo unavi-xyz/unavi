@@ -99,8 +99,8 @@ impl Pane {
                 );
             }
             Control::Slider(value) | Control::Meter(value) => {
-                let attended = target.is_some()
-                    && (view.hovered == Some(id) || view.pressed == Some(id));
+                let attended =
+                    target.is_some() && (view.hovered == Some(id) || view.pressed == Some(id));
                 runs.meter(inset, value.clamp(0.0, 1.0), attended, target);
             }
             Control::Choice { options, selected } => {

@@ -25,7 +25,8 @@ use crate::{
 /// Bounds on a form's proportional label tab stop, as fractions of block width.
 const MIN_LABEL_SHARE: f32 = 0.25;
 const MAX_LABEL_SHARE: f32 = 0.48;
-/// Proportional gutter in ems between a label or table column and its neighbour.
+/// Proportional gutter in ems between a label or table column and its
+/// neighbour.
 const GUTTER: f32 = 0.85;
 /// Ems a tree row steps in for each level of depth.
 const INDENT: f32 = 1.2;

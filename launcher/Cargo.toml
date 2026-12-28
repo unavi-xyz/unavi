@@ -24,11 +24,11 @@ volatile_composites = "allow"
 [workspace.dependencies]
 anyhow        = "1.0.104"
 async-channel = "2.5.0"
-base64        = "0.22"
+base64        = "0.23"
 directories   = "6.0.0"
 futures       = "0.3.34"
-image         = { default-features = false, version = "=0.25.6" }
-parking_lot   = "0.12.5"
+image         = { default-features = false, version = "=0.25.10" }
+parking_lot   = "0.13.0"
 reqwest       = "0.13.4"
 ron           = "0.12.2"
 serde         = "1.0.229"
